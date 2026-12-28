@@ -1,0 +1,225 @@
+/** Every number the stars can change. `u` marks a unit; `less` means lower is better. */
+export interface StatDef {
+  label: string
+  base: number
+  u?: '%' | 's'
+  less?: boolean
+}
+
+/** How many hits after a serve count as the opening of a rally. */
+export const OPENING = 10
+
+const d = (label: string, base = 1, extra: Partial<StatDef> = {}): StatDef => ({ label, base, ...extra })
+
+export const STATS = {
+  energy: d('All energy'),
+  local: d('Material gained'),
+  active: d('Rewards from playing', 1, { u: '%' }),
+  pace: d('Flow of time'),
+  amp: d('Your other star powers', 1, { u: '%' }),
+  lasting: d('Your other constellation powers', 1, { u: '%' }),
+
+  speed: d('Paddle speed'),
+  stamina: d('Stamina'),
+  recovery: d('Recovery'),
+  size: d('Paddle length'),
+  control: d('Control over your shot', 0.1, { u: '%' }),
+  hit: d('Energy per hit'),
+  ballSpeed: d('Ball speed'),
+  score: d('Energy per point scored'),
+  read: d('Ball path preview'),
+  lunge: d('Lunge strength'),
+  magnet: d('Paddle magnetism'),
+  clean: d('Bonus for standing still', 1.5),
+  balls: d('Balls in play', 1),
+
+  other: d("The Other's speed"),
+  otherStamina: d("The Other's stamina"),
+  otherHit: d("Energy from the Other's hits", 0, { u: '%' }),
+  rallyPow: d('Rally bonus'),
+  opening: d(`Energy from the first ${OPENING} hits after a serve`),
+  rallyCap: d('Rally bonus limit'),
+  rallyKeep: d('Rally kept after a miss', 0, { u: '%' }),
+  moteRate: d('Mote frequency'),
+  motePow: d('Mote strength'),
+
+  'l.slots': d('Beats in the loop', 3),
+  'l.reach': d('Beats lifted by a Quicken', 3),
+  'l.pow': d('Beat strength'),
+  'l.tempo': d('Tempo'),
+  'l.pulse': d('Pulse strength'),
+  'l.quick': d('Quicken strength'),
+  'l.split': d('Split strength'),
+  'l.charge': d('Charge strength'),
+  'l.hush': d('Hush strength'),
+  'l.echo': d('Echo strength'),
+  'l.chord': d('Chord strength'),
+  'l.mirror': d('Mirror strength'),
+  'l.last': d('Energy from the last beat'),
+  'l.kinds': d('Loop energy for each kind of beat', 0, { u: '%' }),
+  'l.twin': d('Strength of matching beats side by side', 1, { u: '%' }),
+  pull: d('Your pull'),
+  spark: d('Sparks'),
+
+  'r.slots': d('Ring segments', 6),
+  'r.paddle': d('Paddle containment'),
+  'r.balls': d('Balls in the ring', 3),
+  'r.speed': d('Ball speed in the ring'),
+  'r.collect': d('Collector yield'),
+  'r.accel': d('Accelerator strength'),
+  'r.split': d('Splitter strength'),
+  'r.damp': d('Damper strength'),
+  'r.back': d('Capacitor strength'),
+  'r.echo': d('Resonator strength'),
+  'r.across': d('Energy from matching modules on opposite sides', 1, { u: '%' }),
+  'r.cost': d('Flux to strengthen modules', 1, { less: true }),
+  'r.shield': d('Your shield'),
+
+  'a.tier': d('Matter gathered'),
+  'a.tiers': d('Kinds of matter', 3),
+  'a.cost': d('Price of matter', 1, { less: true }),
+  'a.density': d('Density from collapse'),
+  'a.auto': d('Kinds bought automatically', 0),
+  'a.core': d('Core heat'),
+  'a.herd': d('Boost for the chosen kind'),
+  'a.fall': d('Effect of Fall fast'),
+  'a.pack': d('Effect of Pack tight'),
+  'a.step': d('Boost from every ten of a kind'),
+  'a.seed': d('Of each kind left after a collapse', 1),
+  'a.settle': d('Time a cloud needs to settle', 1, { less: true }),
+  'a.peak': d('Core heat from your largest cloud'),
+  'a.drop': d('Orb size'),
+
+  'd.radius': d('Reach of the sphere', 2),
+  'd.collect': d('Collector yield'),
+  'd.mirror': d('Mirror strength'),
+  'd.cool': d('Cooling'),
+  'd.relay': d('Relay strength'),
+  'd.lens': d('Lens strength'),
+  'd.shade': d('Shade cast by panels', 1, { less: true }),
+  'd.inner': d('Light on the two nearest rings'),
+  'd.outer': d('Light beyond the second ring'),
+  'd.lone': d('Yield of collectors that touch no other', 1, { u: '%' }),
+  'd.crowd': d('Collector yield for each collector beside it', 0, { u: '%' }),
+  'd.trio': d('Yield of collectors that touch exactly two others', 1, { u: '%' }),
+  'd.foundry': d('Foundry output'),
+  'd.cost': d('Price of panels', 1, { less: true }),
+
+  'g.pressure': d('Pressure to share', 6),
+  'g.burn': d('Burning speed'),
+  'g.yield': d('Energy from fusion'),
+  'g.iron': d('Weight of iron', 1, { less: true }),
+  'g.dredge': d('Metal from dredging'),
+  'g.shells': d('Burning shells', 2),
+  'g.top': d('Energy from the two outer shells'),
+  'g.deep': d('Energy from the deeper shells'),
+  'g.focus': d('Burning in the shell with the most pressure'),
+  'g.settle': d('Time the layers need to settle', 1, { less: true }),
+  'g.fresh': d('Output right after a dredge, fading over a day', 1, { u: '%' }),
+  'g.ash': d('Output for each tenfold rise in ash', 0, { u: '%' }),
+  'g.breath': d('Depth of breath'),
+
+  'n.waves': d('Waves at once', 2),
+  'n.speed': d('Wave speed'),
+  'n.yield': d('Light from nebulae'),
+  'n.nebulae': d('Nebulae in reach', 4),
+  'n.brush': d('Width of each stroke'),
+  'n.short': d('Growth from short waves'),
+  'n.long': d('Growth from very long waves'),
+  'n.match': d('Growth from perfect matches'),
+  'n.feed': d('Price of feeding a nebula', 1, { less: true }),
+  'n.bloom': d('Light for each nebula in bloom', 0, { u: '%' }),
+
+  'h.mass': d('Mass from swallowing'),
+  'h.dilation': d('Stretching of time'),
+  'h.depth': d('Depth you can reach'),
+  'h.tide': d('Resistance to the tide'),
+  'h.photon': d('Lights per throw', 1),
+  'h.lens': d('Extra Lens levels', 0),
+  'h.disc': d('Extra Disc levels', 0),
+  'h.jet': d('Extra Jet levels', 0),
+  'h.clock': d('Extra Clock levels', 0),
+  'h.flare': d('Flare strength'),
+  'h.near': d('Mass for swallowing neighbours in turn'),
+  'h.whole': d('Mass from finished constellations'),
+
+  shadow: d('Shadow'),
+  reflect: d('Strength of reflections'),
+  tide: d('Height of the tide'),
+  high: d('Speed of time at high tide'),
+  low: d('Rewards from playing at low tide'),
+  rise: d('Strength of Ascendants'),
+  ascend: d('Ascendant constellations', 0),
+  filaments: d('Filaments', 0),
+  filament: d('Filament strength'),
+  hours: d('Extra time saved', 1),
+  companion: d('Bond with your companion'),
+  bond: d('Speed at which bonds grow'),
+  keep: d('Constellations that stay lit', 0),
+  echo: d('Echoes at the end'),
+} satisfies Record<string, StatDef>
+
+export type StatName = keyof typeof STATS
+
+/** Abilities and parts that a star switches on. */
+export const FLAGS = {
+  clean: 'Stand still when you hit the ball to earn more energy',
+  read: 'See where the ball will land',
+  lunge: 'Move towards a distant ball to lunge for it',
+  magnet: 'Your paddle draws nearby balls towards it',
+  motes: 'Quicken motes speed up the ball and boost its next 4 hits',
+  split: 'Split motes turn one ball into two for a while',
+  charge: 'Charge motes make the ball’s next 6 hits worth at least 2.5 times as much',
+  lantern: 'Lantern motes slow the ball. Its next 4 hits earn at least double',
+  prism: 'Prism motes give the ball at least triple energy for its next 4 hits',
+  otherAim: 'The Other starts sending the ball where you can reach it',
+
+  'l.split': 'Split strengthens every beat after it',
+  'l.charge': 'Charge grows stronger for up to 5 beats after the last Charge',
+  'l.hush': 'Hush falls silent and makes the next beat much stronger',
+  'l.echo': 'Echo repeats most of the previous beat',
+  'l.chord': 'Chord grows stronger with each Chord in a row',
+  'l.mirror': 'Mirror copies the beat opposite it, but stronger',
+  'l.prism': 'Prism strengthens the loop for each kind of beat in it',
+
+  'r.splitter': 'The Splitter adds balls and raises pressure',
+  'r.collector': 'The Collector boosts energy from both neighbouring segments',
+  'r.damper': 'The Damper strengthens the paddles beside it',
+  'r.capacitor': 'The Capacitor recovers some of the energy that escapes',
+  'r.resonator': 'The Resonator copies the module opposite it',
+  'r.governor': 'The governor holds the drive at its best setting for you',
+
+  'a.autoCollapse': 'Set the cloud to collapse when its growth slows',
+  'a.swap': 'Hold one orb back and swap it when you need it',
+
+  'd.mirrors': 'Mirrors light nearby collectors and foundries',
+  'd.radiator': 'Radiators cool neighbouring panels',
+  'd.relay': 'Relays link the panels on opposite sides',
+  'd.architect': 'Architects fill empty cells and upgrade panels for you',
+  'd.lens': 'A lens doubles the output of collectors in a line',
+
+  'g.balance': 'Let the shells balance their own pressure',
+  'g.flash': 'Hold a full breath to set off a helium flash',
+  'n.auto': 'Send waves again automatically when they land',
+  'h.orbit': 'Set your orbit to favour output or spin',
+} as const
+
+export type FlagName = keyof typeof FLAGS
+
+/** Things an effect's strength can depend on. `fresh` and `grown` go from 0 to 1. */
+export const DRIVERS = {
+  stars: 'for each star lit in the current phase',
+  cons: 'for each constellation finished in the current phase',
+  firsts: 'for each achievement',
+  log: 'for each tenfold rise in lifetime energy',
+  mastery: 'for each level of mastery',
+  rally: 'for each doubling of your longest rally',
+  days: 'for the first day of this life, then less each day',
+  cycle: 'for each past life',
+  filaments: 'for each filament',
+  kept: 'for each constellation that stays lit',
+  fresh: 'fading as the phase goes on',
+  grown: 'growing with each star lit in this phase',
+} as const
+
+export type DriverName = keyof typeof DRIVERS

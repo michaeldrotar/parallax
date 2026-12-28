@@ -1,0 +1,92 @@
+# Parallax
+
+An idle game that starts as a paddle and a ball in the dark and travels deep into a rich, vibrant universe. Each of its ten phases plays like a new game and builds on the ones before it. It runs in the browser on desktop and phone, and saves up the time it is closed for the player to spend.
+
+## Run
+
+```sh
+npm install
+npm run dev    # http://localhost:5291, and /play for the game
+```
+
+`npm run build` writes the front page and the game to `dist`. `npm start` previews that build at the local address above. Pushing to `main` updates [parallax.stayputgames.com](https://parallax.stayputgames.com).
+
+## Preview any moment
+
+Add `?dev` to the game's address for a bar that jumps between phases, or go straight to one: [`/play?dev&phase=7&at=0.6`](http://localhost:5291/play?dev&phase=7&at=0.6) is the seventh phase, 60% of the way through. Previews keep their own save, and a refresh carries on from there.
+
+## Controls
+
+Mouse, touch and keyboard can each do everything. Arrow keys or WASD play the scene; Enter or Space presses. `E` opens the star map, `R` the build panel, `J` the journal, `M` mutes everything, and `H` opens the guide, which lists the rest. Wherever there are tabs, Tab and Shift+Tab move between them like a controller's shoulder buttons, the arrow keys move inside one, and Escape closes. On the rings of The Loop and The Reactor, left and right go round, up and down move through the choices, and number keys pick one at once. In the star map, up and down move through a list, left and right change tabs, Enter lights the selected star or uses the selected power, and WASD moves over the map. Clicking a star on the map selects it. Settings can stop the mouse from steering the paddle.
+
+## Phases
+
+| | Phase | Begins | The player's part |
+| --- | --- | --- | --- |
+| 1 | The Dark | at once | Meet the ball |
+| 2 | The Court | 2 minutes | Reach the ball, tire, recover, score, find the first motes |
+| 3 | The Rally | 10 minutes | Keep the ball going together, through motes |
+| 4 | The Loop | 20 minutes | Arrange beats into a loop, bend the balls with gravity |
+| 5 | The Reactor | 3 days | Build a ring of segments and set its drive |
+| 6 | The Gathering | 3 weeks | Grow matter by kind, time each collapse |
+| 7 | The Sphere | 3 months | Lay out panels, steer light with mirrors |
+| 8 | The Red Giant | 6 months | Share pressure between shells, breathe with the star |
+| 9 | The Supernova | 9 months | Shape gas into new stars |
+| 10 | The Black Hole | 9½ months | Give up every constellation, in a chosen order |
+
+Then the player falls in and wakes in the dark, with echoes to spend on dark stars. Each one adds a way to play and constellations of its own.
+
+## How the numbers work
+
+Energy per second is the phase's base price × the energy stat × the output of the phase's engine. Playing pays in seconds of progress, so an hour of good play is worth about a day away in every phase.
+
+Prices are generated. `npm run balance` has a reference player live through five lives on the schedule in [`scripts/balance.ts`](scripts/balance.ts), and prices each star at what the player holds when it is due. Run it after changing stars or engines, then check it with `npm run pacing`, which plays the game as four kinds of people. `npm run pacing -- opening` does the same for the time at the paddle.
+
+Each constellation is one way to play its phase, and a gate needs all of them with every star at full brightness. Its stars strengthen particular parts, layouts or timing, so what a star is worth depends on what the player has built. The game keeps the size and the power of a constellation to itself until its last star is lit. Plain energy is rare and small. `npm run choices -- 5` buys every star within reach at several moments of a phase and shows what each does to the output. New parts and slots are priced higher, and help for playing by hand lower.
+
+Choices between bonuses come from powers, in [`src/data/constellations.ts`](src/data/constellations.ts), and can be switched at any time in the star map:
+
+- A finished constellation gives a **star power** for the rest of its phase: one of two options, or of three in many later ones. The first option is the default and must never upset what the player has built.
+- Leaving a phase folds its star powers into one **constellation power** that lasts for the rest of the life. From The Sphere on, and in every later life, each offers a third option.
+
+Each option has its own icon and colour, in [`src/data/emblems.ts`](src/data/emblems.ts). The option in use colours its constellations on the map, so that a picture of the map shows how somebody plays.
+
+Options are written so that the best one moves: some depend on how far the phase has come, on what else is chosen, or do something different in each phase. `npm run powers -- 5` ranks every option at several moments of a phase. Run it after `npm run balance`.
+
+From The Loop on, time away is saved in full and never runs out. Holding `T`, or the button that shows it, runs the game forward faster and faster, and slows down whenever something new comes within reach. It runs the same engines in the same small steps as a game that was left open, so it earns the same: nothing in a scene pays while nobody plays it.
+
+Once The Loop has begun, the journal offers **free play** in any earlier phase, and in later lives in all of them. Everything in the phase is unlocked and nothing is bought. The star map turns stars, constellations and powers on and off, and the build panel sets how far along the scene looks. The player's own game stands still and counts the time as time away. Only achievements reach it from free play.
+
+Feats, in [`src/data/feats.ts`](src/data/feats.ts), are goals for playing by hand. Each adds 10% to all energy in its own phase only.
+
+Achievements, in [`src/data/firsts.ts`](src/data/firsts.ts), each add 2% to all energy for good. The journal groups them by phase. Those for playing by hand count across every life, and one that was missed can still be earned in free play.
+
+## Code
+
+| Path | Contents |
+| --- | --- |
+| `src/core` | Rules, time, saves; free of the DOM |
+| `src/data` | Stars and their effects, story, achievements, generated sky and prices |
+| `src/phases` | One folder per phase: engine, scene and panel |
+| `src/scenes`, `src/gfx` | Scene host and the WebGL 2 renderer |
+| `src/ui` | Interface, star map and story |
+| `src/audio` | Synthesised sound, and the composer that writes each phase's music as it plays |
+| `src/site`, `index.html`, `privacy/index.html` | The front page and the privacy page |
+
+`npm test` runs the tests, `npm run engine -- 5` prints how one phase's engine grows, `npm run sky` rebuilds the map from `scripts/figures.json`, and `npm run media` records the front page's videos and `public/media/demo.mp4`, the demo that the [Stay Put Games](https://www.stayputgames.com) homepage plays.
+
+## Counting visits and play
+
+[count.js](https://github.com/michaeldrotar/stay-put-games#count-visits-and-play) from stayputgames.com counts visits and play time without cookies, on the live site only. [`vercel.json`](vercel.json) passes `/ingest` on to PostHog, which keeps the counts. [`privacy/index.html`](privacy/index.html) tells players what is counted, so update it whenever that changes.
+
+## Saves
+
+One save in the browser's local storage. Settings has a code to back it up or move it to another device. Free play is kept beside it. Saves from the game’s old address, michaeldrotar.com/parallax, arrive through [`src/moved.ts`](src/moved.ts).
+
+Only one window plays at a time, so that a save cannot earn twice ([`src/ui/seat.ts`](src/ui/seat.ts)). Any other runs nothing until the first closes or the player chooses to play there, and only then reads the save. Previews with `?dev` are exempt.
+
+Star sizes and colours follow the real stars' brightness and colour. Constellation figures are from [d3-celestial](https://github.com/ofrohn/d3-celestial), under the BSD 3-Clause licence, and power icons are from [Lucide](https://lucide.dev), under the ISC licence.
+
+## Copyright
+
+© 2026 Michael Drotar. All rights reserved. You're welcome to read the code, but not to copy or reuse it. Third-party parts keep their own licenses, listed in [licences.txt](public/licences.txt).

@@ -1,0 +1,22 @@
+import { defineConfig, type Plugin } from 'vite'
+
+/** Serve /play and /privacy without a trailing slash, as the website does. */
+const cleanUrls: Plugin = {
+  name: 'clean-urls',
+  configureServer: (s) => void s.middlewares.use(rewrite),
+  configurePreviewServer: (s) => void s.middlewares.use(rewrite),
+}
+function rewrite(req: { url?: string }, _res: unknown, next: () => void) {
+  if (req.url) req.url = req.url.replace(/^\/(play|privacy)(?=$|\?)/, '/$1/')
+  next()
+}
+
+export default defineConfig({
+  plugins: [cleanUrls],
+  oxc: { jsx: { runtime: 'automatic', importSource: 'preact' } },
+  build: {
+    target: 'es2022',
+    chunkSizeWarningLimit: 2000,
+    rollupOptions: { input: ['index.html', 'play/index.html', 'privacy/index.html'] },
+  },
+})

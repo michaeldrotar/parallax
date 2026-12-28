@@ -1,0 +1,14 @@
+.loop-ring svg { width: 100%; max-width: 296px; display: block; margin: 0 auto; }
+.loop-track { fill: none; stroke: var(--line); }
+.loop-start { fill: var(--dim); }
+.loop-slot { cursor: pointer; outline: none; }
+.loop-cell { fill: #0c1024; stroke: var(--c); stroke-width: 1.5; transition: fill 0.25s; }
+.loop-halo { fill: rgba(255, 255, 255, 0.13); stroke: #fff; stroke-width: 2.4; filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.7)); }
+.loop-slot.on .loop-cell { fill: #232c5a; stroke-width: 2.5; }
+.loop-worth { fill: var(--c); font: 500 13px var(--sans); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.loop-slot.now .loop-cell { fill: color-mix(in srgb, var(--c) 45%, #0c1024); transition: none; }
+.loop-total, .loop-small { text-anchor: middle; fill: var(--dim); font: 400 18px var(--sans); }
+.loop-total { fill: var(--ink); font: 300 28px var(--sans); }
+.loop-small { font-size: 12.5px; }
+@media (max-width: 899px) and (min-height: 501px), (max-width: 899px) and (orientation: portrait) { .loop-ring svg { max-width: 204px; } }
+@media (max-height: 500px) and (orientation: landscape) { .loop-ring svg { max-width: 220px; } }
