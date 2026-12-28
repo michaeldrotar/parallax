@@ -8,14 +8,18 @@
 <meta name="theme-color" content="#000000">
 <link rel="canonical" href="https://parallax.stayputgames.com/privacy">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="preload" as="font" type="font/woff2" href="/node_modules/@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="/node_modules/@fontsource-variable/outfit/files/outfit-latin-wght-normal.woff2" crossorigin>
 <link rel="stylesheet" href="/src/site/privacy.css">
+<link rel="stylesheet" href="https://www.stayputgames.com/header/header.css">
 </head>
 <body>
+<stay-put-header role="navigation" aria-label="Stay Put Games"><a href="https://www.stayputgames.com/">Stay Put Games</a></stay-put-header>
 <main class="privacy">
   <p><a class="home" href="/">Parallax</a></p>
   <h1>Privacy</h1>
   <p>The game counts visits and how people play, so I can see what they enjoy and where they get stuck. It doesn’t know who you are. There are no ads and no cookies, and nothing is sold.</p>
-  <button type="button" id="counting" hidden></button>
+  <button type="button" id="counting" hidden>Turn counting off</button>
   <p id="counting-status" role="status"></p>
 
   <h2>What is counted</h2>

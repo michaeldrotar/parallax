@@ -1,12 +1,14 @@
 @import './site.css';
 
-.privacy { max-width: calc(68ch + 2 * var(--gut)); margin: 0 auto; padding: clamp(20px, 5vh, 48px) var(--gut) clamp(72px, 12vh, 150px); }
+.privacy { max-width: calc(44.6em + 2 * var(--gut)); margin: 0 auto; padding: clamp(20px, 5vh, 48px) var(--gut) clamp(72px, 12vh, 150px); }
 .privacy h1 { margin: 12px 0 24px; font-size: clamp(48px, 8vw, 84px); line-height: 1; }
 .privacy h2 { margin: 48px 0 12px; font-size: clamp(24px, 2.4vw, 32px); }
 .privacy p, .privacy ul { color: #cbd3f3; }
 .privacy p + p { margin-top: 12px; }
 .privacy ul { margin: 0; padding-left: 1.2em; }
 .home { display: inline-flex; align-items: center; min-height: 44px; font: 400 22px/1 var(--serif); }
-#counting { min-height: 48px; margin: 28px 0 12px; padding: 0 26px; border: 0; border-radius: 24px; background: #eef2ff; color: #05060f; font: 500 18px/1 'Outfit Variable', system-ui, sans-serif; cursor: pointer; }
-#counting[hidden] { display: none; }
+#counting { min-height: 48px; margin: 28px 0 12px; padding: 0 26px; border: 0; border-radius: 24px; background: #eef2ff; color: #05060f; font: 500 18px/1 'Outfit Variable', 'Outfit stand-in', system-ui, sans-serif; cursor: pointer; }
+/* The button and what it says keep their place until the page knows them. */
+#counting[hidden] { display: inline-block; visibility: hidden; }
+#counting-status:empty::before { content: 'Counting is on for this site in this browser.'; visibility: hidden; }
 #counting:active { transform: scale(0.96); }
