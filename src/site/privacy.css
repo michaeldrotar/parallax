@@ -7,8 +7,3 @@
 .privacy p + p { margin-top: 12px; }
 .privacy ul { margin: 0; padding-left: 1.2em; }
 .home { display: inline-flex; align-items: center; min-height: 44px; font: 400 22px/1 var(--serif); }
-#counting { min-height: 48px; margin: 28px 0 12px; padding: 0 26px; border: 0; border-radius: 24px; background: #eef2ff; color: #05060f; font: 500 18px/1 'Outfit Variable', 'Outfit stand-in', system-ui, sans-serif; cursor: pointer; }
-/* The button and what it says keep their place until the page knows them. */
-#counting[hidden] { display: inline-block; visibility: hidden; }
-#counting-status:empty::before { content: 'Counting is on for this site in this browser.'; visibility: hidden; }
-#counting:active { transform: scale(0.96); }
