@@ -4,6 +4,7 @@ import { FIRST, FIRSTS } from '../data/firsts'
 import { ASIDES, FALLING, STORY } from '../data/story'
 import { BRIEF, CON, SKY, type Away } from '../core/game'
 import { everything } from '../core/free'
+import { report } from '../core/report'
 import type { PhaseId } from '../core/types'
 import { app, redraw } from './app'
 import { letGo } from './saved'
@@ -197,6 +198,7 @@ export function greet(a: Away | null) {
 /** Play a phase for its own sake, with everything in it. */
 export function playFree(p: PhaseId) {
   const g = app.game
+  report('free_play_started', { phase: p })
   g.roam(everything(p, g.own, g.now()))
   cut()
   if (p === 9) app.quiet = performance.now() + 9500

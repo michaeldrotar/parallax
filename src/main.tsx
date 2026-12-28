@@ -5,11 +5,13 @@ import { render } from 'preact'
 import { Sound } from './audio/sound'
 import { Game, SKY } from './core/game'
 import { jump } from './core/jump'
+import { report } from './core/report'
 import { clear, fresh, load, loadFree, store, unread, useSlot } from './core/save'
 import type { PhaseId } from './core/types'
 import { Gfx } from './gfx/gfx'
 import { Host } from './scenes/host'
 import { app, hear, redraw } from './ui/app'
+import { follow } from './ui/counts'
 import { direct, greet, toast } from './ui/director'
 import { Elsewhere } from './ui/elsewhere'
 import { press } from './ui/keys'
@@ -28,6 +30,7 @@ function start() {
   try {
     gfx = new Gfx(document.getElementById('view') as HTMLCanvasElement, document.getElementById('over') as HTMLCanvasElement)
   } catch {
+    report('game_error', { error: 'No graphics' })
     ui.innerHTML = '<p style="position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:2rem">Parallax couldn’t start. Check that WebGL 2 is enabled or try another browser.</p>'
     return
   }
@@ -51,6 +54,7 @@ function start() {
   if (again) game.roam(again, saved!.last)
   else if (saved && !leap) greet(game.away())
 
+  follow(game, !!saved)
   direct()
   render(<Shell />, ui)
   // Many browsers let a page that has been played before make sound at once. The rest wait for a gesture, and any will do.

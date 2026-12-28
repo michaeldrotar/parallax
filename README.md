@@ -77,7 +77,19 @@ Achievements, in [`src/data/firsts.ts`](src/data/firsts.ts), each add 2% to all 
 
 ## Counting visits and play
 
-[count.js](https://github.com/michaeldrotar/stay-put-games#count-visits-and-play) from stayputgames.com counts visits and play time without cookies, on the live site only. [`vercel.json`](vercel.json) passes `/ingest` on to PostHog, which keeps the counts. [`privacy/index.html`](privacy/index.html) tells players what is counted, so update it whenever that changes.
+[count.js](https://github.com/michaeldrotar/stay-put-games#count-visits-and-play) from stayputgames.com counts visits, play time, frame rate and errors without cookies, on the live site only. [`vercel.json`](vercel.json) passes `/ingest` on to PostHog, which keeps the counts. [`privacy/index.html`](privacy/index.html) tells players what is counted, so update it whenever that changes.
+
+The game adds these events through [`src/core/report.ts`](src/core/report.ts). Each also says how many seconds had been `played` since the page opened. Never send a name, a save or anything typed.
+
+| Event | When | Properties |
+| --- | --- | --- |
+| `game_started` | The game opens | `phase`, `life`, `returning` |
+| `phase_reached` | A new phase begins | `phase`, `life`, `days` since the save began, `powers` in use in the phase before, as constellation and option |
+| `constellation_finished` | Its last star is lit | `constellation`, `phase`, `life` |
+| `feat_reached` | A feat is reached | `feat`, `phase`, `life` |
+| `life_started` | The player falls in and wakes | `phase`, `life` |
+| `free_play_started` | Free play opens | `phase` |
+| `game_left` | Leaving, from count.js | adds `phase`, `life`, `progress` through the phase, `free_play`, `opened` |
 
 ## Saves
 
