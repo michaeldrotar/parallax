@@ -5,6 +5,7 @@ import type { Host } from '../scenes/host'
 import type { Sound } from '../audio/sound'
 import type { Away } from '../core/game'
 import type { PhaseId } from '../core/types'
+import { seen } from './counts'
 
 export type View = null | 'panel' | 'journal' | 'settings' | 'dream' | 'guide'
 
@@ -84,6 +85,7 @@ export function toggleSky() {
     app.view = null
     app.sky = true
   } else app.sky = !app.sky
+  if (app.sky) seen('star map')
   redraw()
 }
 
@@ -91,5 +93,6 @@ export function show(view: View) {
   // From the sky, the build panel comes back even if it was open before.
   app.view = app.view === view && !(app.sky && view === 'panel') ? null : view
   if (app.view === 'panel') app.sky = false
+  if (app.view) seen(app.view)
   redraw()
 }
