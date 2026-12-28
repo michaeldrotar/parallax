@@ -9,7 +9,7 @@ npm install
 npm run dev    # http://localhost:5291, and /play for the game
 ```
 
-`npm run build` writes the front page and the game to `dist`. `npm start` previews that build at the local address above. Pushing to `main` updates [parallax.stayputgames.com](https://parallax.stayputgames.com).
+`npm run build` writes the front page and the game to `dist`. `npm start` previews that build at the local address above. [stay-put-games](https://github.com/michaeldrotar/stay-put-games#publishing) publishes `main` to [parallax.stayputgames.com](https://parallax.stayputgames.com) every night.
 
 ## Preview any moment
 

@@ -1,24 +1,26 @@
 /**
  * Records the pictures on the front page, by playing the game.
  *   npm i --no-save playwright ffmpeg-static
- *   npm run build && npm start         in another terminal
  *   npm run media                      everything
  *   npm run media -- sphere phones     only these
  *   npm run media -- demo              only the demo video, from shots of its own
- * Writes public/media. Uses the installed Chrome. Set PORT for another server.
+ * Writes public/media. Starts its own server and uses the installed Chrome.
  */
 import { spawn } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createServer } from 'vite'
 
 // @ts-ignore Installed only when recording.
 const { chromium } = await import('playwright')
 // @ts-ignore
 const ffmpeg: string = (await import('ffmpeg-static')).default
 const OUT = fileURLToPath(new URL('../public/media/', import.meta.url))
-const URL_ = `http://localhost:${process.env.PORT ?? 5291}/play`
+const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), logLevel: 'error', server: { port: 5391, hmr: false, watch: null } })
+await server.listen()
+const URL_ = `${server.resolvedUrls!.local[0]}play`
 mkdirSync(OUT, { recursive: true })
 
 interface Clip { name: string; at: string; warm?: number; secs?: number; poster?: number; size?: [number, number]; pilot: string; setup?: string }
@@ -113,6 +115,17 @@ async function open(query: string, viewport: { width: number; height: number }, 
   const c = await browser.newContext({ viewport, deviceScaleFactor: scale, isMobile: mobile, hasTouch: mobile })
   const p = await c.newPage()
   await p.addInitScript('window.__name = (f) => f') // tsx names functions with a helper the page lacks
+  // Time stands still between frames and chance always falls the same way, so that every recording of the same game is the same.
+  await p.addInitScript(() => {
+    const next = requestAnimationFrame.bind(window), day = Date.now()
+    let seed = 7
+    Math.random = () => (seed = (seed * 48271) % 2147483647) / 2147483647
+    // Dealt again for every frame, because loading a page and its sound use up chance at their own pace.
+    ;(window as any).deal = (frame: number) => (seed = 7 + frame * 7919)
+    performance.now = () => 0
+    Date.now = () => day
+    window.requestAnimationFrame = (f) => next(() => f(0))
+  })
   p.on('pageerror', (e: Error) => console.log(query, e.message))
   await p.goto(`${URL_}?dev&${query}`)
   await p.addStyleTag({ content: '.dev,.toast,.line,.hint,.mute{display:none!important}' })
@@ -125,7 +138,7 @@ async function record(c: Clip) {
   const [w, h] = c.size ?? [1280, 800]
   const p = await open(c.at, { width: w, height: h })
   await p.evaluate(async ({ setup, pilot }: { setup?: string; pilot: string }) => {
-    const { px } = window as any
+    const { px, deal } = window as any
     const W = innerWidth
     const H = innerHeight
     const [gl, over] = [document.getElementById('view'), document.getElementById('over')] as HTMLCanvasElement[]
@@ -133,6 +146,8 @@ async function record(c: Clip) {
     const g = out.getContext('2d')!
     g.imageSmoothingQuality = 'high'
     const Fn = Object.getPrototypeOf(async () => {}).constructor
+    let dealt = 0
+    deal(dealt)
     px.step(1 / 60)
     if (setup) await new Fn('px', setup)(px)
     const fly = new Function('px', 's', 't', 'mem', 'at', 'W', 'H', pilot)
@@ -152,6 +167,7 @@ async function record(c: Clip) {
           send(down ? 'pointerdown' : 'pointerup')
         }
       }
+      deal(++dealt)
       px.step(dt)
       t += dt
       if (!keep) return ''
@@ -280,7 +296,7 @@ async function shoot(c: Shot, file: string) {
   const p = await open(c.at, size, c.page ? 2 : 1.5)
   await p.addStyleTag({ content: !c.page ? '#ui{display:none}' : '.sky-top,.sky-zoom,.tip,.menu-tabs,.menu>footer,.menu .note,.powers~.powers,.sky::before{display:none!important}.menu{top:8px!important;max-height:calc(100% - 16px)!important}' })
   await p.evaluate(async ({ setup, pilot, close, page }: { setup?: string; pilot: string; close: [number, number]; page: boolean }) => {
-    const { px } = window as any
+    const { px, deal } = window as any
     const W = innerWidth
     const H = innerHeight
     // Rewards and hints are too small to read here.
@@ -308,6 +324,8 @@ async function shoot(c: Shot, file: string) {
       document.head.insertAdjacentHTML('beforeend', '<style>.menu{display:none!important}</style>')
     }
     const Fn = Object.getPrototypeOf(async () => {}).constructor
+    let dealt = 0
+    deal(dealt)
     px.step(1 / 60)
     if (setup) await new Fn('px', setup)(px)
     const fly = new Function('px', 's', 't', 'mem', 'at', 'W', 'H', 'hand', 'WIDE', pilot)
@@ -333,6 +351,7 @@ async function shoot(c: Shot, file: string) {
         const out = close[0] + (close[1] - close[0]) * f
         // Buttons in the corners of a scene stay out of the picture.
         px.host.free = { left: -80, top: 20 - out, right: W + 80, bottom: H - 20 + out }
+        deal(++dealt)
         for (let i = 0; i < 2; i++) px.step(1 / 60)
         t += 1 / 30
         for (const a of document.getAnimations()) {
@@ -395,3 +414,4 @@ if (on('preview')) jobs.push(preview)
 await Promise.all(Array.from({ length: 3 }, async () => { for (let j; (j = jobs.shift()); ) await j() }))
 if (on('demo')) await demo()
 await browser.close()
+await server.close()
