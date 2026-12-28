@@ -1,6 +1,6 @@
 # Parallax
 
-An idle game that starts as a paddle and a ball in the dark and travels deep into a rich, vibrant universe. Each of its ten phases plays like a new game and builds on the ones before it. It runs in the browser on desktop and phone, and saves up the time it is closed for the player to spend.
+An idle incremental game with real active play. It starts as a paddle and a ball in the dark and travels deep into a rich, vibrant universe. Each of its ten phases plays like a new game and builds on the ones before it. It runs in the browser on desktop and phone, and saves up the time it is closed for the player to spend.
 
 ## Run
 
@@ -21,18 +21,18 @@ Mouse, touch and keyboard can each do everything. Arrow keys or WASD play the sc
 
 ## Phases
 
-| | Phase | Begins | The player's part |
-| --- | --- | --- | --- |
-| 1 | The Dark | at once | Meet the ball |
-| 2 | The Court | 2 minutes | Reach the ball, tire, recover, score, find the first motes |
-| 3 | The Rally | 10 minutes | Keep the ball going together, through motes |
-| 4 | The Loop | 20 minutes | Arrange beats into a loop, bend the balls with gravity |
-| 5 | The Reactor | 3 days | Build a ring of segments and set its drive |
-| 6 | The Gathering | 3 weeks | Grow matter by kind, time each collapse |
-| 7 | The Sphere | 3 months | Lay out panels, steer light with mirrors |
-| 8 | The Red Giant | 6 months | Share pressure between shells, breathe with the star |
-| 9 | The Supernova | 9 months | Shape gas into new stars |
-| 10 | The Black Hole | 9½ months | Give up every constellation, in a chosen order |
+| | Phase | The player's part |
+| --- | --- | --- |
+| 1 | The Dark | Meet the ball |
+| 2 | The Court | Reach the ball, tire, recover, score, find the first motes |
+| 3 | The Rally | Keep the ball going together, through motes |
+| 4 | The Loop | Arrange beats into a loop, bend the balls with gravity |
+| 5 | The Reactor | Build a ring of segments and set its drive |
+| 6 | The Gathering | Grow matter by kind, time each collapse |
+| 7 | The Sphere | Lay out panels, steer light with mirrors |
+| 8 | The Red Giant | Share pressure between shells, breathe with the star |
+| 9 | The Supernova | Shape gas into new stars |
+| 10 | The Black Hole | Give up every constellation, in a chosen order |
 
 Then the player falls in and wakes in the dark, with echoes to spend on dark stars. Each one adds a way to play and constellations of its own.
 
