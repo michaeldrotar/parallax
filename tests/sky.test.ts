@@ -6,6 +6,7 @@ import { GUIDE } from '../src/data/guide'
 import { CONSTELLATIONS, SETS } from '../src/data/constellations'
 import type { PhaseId } from '../src/core/types'
 import { EMBLEMS } from '../src/data/emblems'
+import { TWINS } from '../src/data/twins'
 import { outline } from '../src/ui/outline'
 import { SkyMap, type Pick } from '../src/ui/sky'
 
@@ -32,6 +33,29 @@ it('lets the arrow keys reach every star', () => {
   }
   const stars = CONSTELLATIONS.flatMap((c) => c.fx.map((_, i) => [c.id, i] as const)).filter(([c, i]) => ['lit', 'open'].includes(g.starState(c, i)!))
   expect(stars.filter(([con, i]) => !seen.has(JSON.stringify({ kind: 'star', con, i })))).toEqual([])
+})
+
+it('shows the second star of a double only up close, and only once its star is lit', () => {
+  const g = jump(5, 0.9)
+  const map = new SkyMap(g)
+  const beside = (con: string, i: number, z: number) => {
+    const star = SKY[con].stars[i]
+    Object.assign(map, { x: star.x, y: star.y, z, picked: { kind: 'star', con, i } })
+    return [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, y]) => map.toward(x, y)).some((p) => p?.kind === 'twin' && p.con === con && p.i === i)
+  }
+  for (const id of Object.keys(TWINS)) {
+    const [con, i] = [id.split('.')[0], +id.split('.')[1]]
+    g.s.stars[id] = 1
+    g.touch()
+    expect([beside(con, i, 40), beside(con, i, 120)], id).toEqual([false, true])
+    delete g.s.stars[id]
+    g.touch()
+    expect(beside(con, i, 120), id).toBe(false)
+  }
+})
+
+it('keeps every double with the star it is about', () => {
+  expect(Object.keys(TWINS).map((id) => SKY[id.split('.')[0]].stars[+id.split('.')[1]].name)).toEqual(['δ2 Lyra', 'ε2 Lyra', 'δ Cepheus'])
 })
 
 it('has a word for every phase', () => {
