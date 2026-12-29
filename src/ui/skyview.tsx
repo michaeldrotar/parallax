@@ -2,6 +2,7 @@ import type { ComponentChildren } from 'preact'
 import { useEffect, useRef } from 'preact/hooks'
 import { CONSTELLATIONS, DARK_STARS } from '../data/constellations'
 import { EMBLEMS } from '../data/emblems'
+import { TWINS } from '../data/twins'
 import { describe, parse, type Effect } from '../core/effects'
 import { mult, num, time } from '../core/format'
 import { CON, SKY, type Power } from '../core/game'
@@ -66,8 +67,18 @@ function tabs() {
   return TABS.filter(({ id }) => id === 'stars' || id === ui.tab || (id === 'sets' ? g.powers().some(isSet) : id === 'archive' && g.free ? g.s.phase > 2 : some))
 }
 
-/** What a tab lists, in order. */
+/** What a tab lists, in order. The second star of a double comes after the first, once it is selected on the map. */
 function sections(tab = ui.tab): { title: string; picks: Pick[] }[] {
+  const list = listed(tab)
+  const p = skyMap().picked
+  if (p?.kind !== 'twin' || home(p) !== tab) return list
+  const star = starFor(p)
+  if (!list.some((x) => x.picks.some((q) => same(q, star)))) return [{ title: '', picks: [p] }, ...list]
+  return list.map((x) => ({ ...x, picks: x.picks.flatMap((q) => (same(q, star) ? [q, p] : [q])) }))
+}
+/** The star that is part of the game, for the second star of a double. */
+const starFor = (p: Pick): Pick => (p.kind === 'twin' ? { ...p, kind: 'star' } : p)
+function listed(tab: Tab): { title: string; picks: Pick[] }[] {
   const g = app.game
   const s = g.s
   if (tab === 'powers' || tab === 'sets') {
@@ -110,11 +121,12 @@ function sections(tab = ui.tab): { title: string; picks: Pick[] }[] {
 const rows = (tab = ui.tab) => sections(tab).flatMap((x) => x.picks)
 /** Where something is listed. */
 function home(p: Pick): Tab {
+  if (p.kind === 'twin') return home(starFor(p))
   if (p.kind === 'power') return p.id.startsWith('set.') ? 'sets' : 'powers'
   if (p.kind === 'all') return ui.tab
   if (p.kind === 'gate') return 'stars'
   if (app.game.free && p.kind !== 'dark') return behind(p.kind === 'con' ? p.id : p.con) ? 'archive' : 'stars'
-  return rows('stars').some((x) => same(x, p)) ? 'stars' : 'archive'
+  return listed('stars').some((x) => x.picks.some((q) => same(q, p))) ? 'stars' : 'archive'
 }
 
 function close() {
@@ -137,7 +149,7 @@ function choose(p: Pick | null, onMap = false) {
   if (was && !same(p, m.picked)) g.see([was])
   if (p) {
     ui.tab = home(p)
-    if (p.kind === 'star' && !rows().some((x) => same(x, p))) ui.open = p.con
+    if ((p.kind === 'star' || p.kind === 'twin') && !rows().some((x) => same(x, starFor(p)))) ui.open = p.con
   }
   ui.last[ui.tab] = p
   ui.onMap = onMap
@@ -389,7 +401,7 @@ function Menu({ pick }: { pick: Pick | null }) {
         <div class="menu-act">
           {/* It stays where it is, so that one star after another can be lit without moving the mouse. */}
           <button type="button" class="btn main" disabled={!a?.can} onClick={() => { ui.onMap = false; press() }}>
-            <span>{a ? a.name : pick?.kind === 'power' ? 'In use' : pick ? 'Lit' : 'Nothing selected'}</span>
+            <span>{a ? a.name : pick?.kind === 'power' ? 'In use' : pick?.kind === 'twin' ? 'Just a star to look at' : pick ? 'Lit' : 'Nothing selected'}</span>
             {a?.price && <b>{a.price}</b>}
             {a && <kbd>Enter</kbd>}
           </button>
@@ -428,6 +440,10 @@ function Row({ p, on }: { p: Pick; on: boolean }) {
       if (s.reflected.includes(id)) text = <>{text} · reflected</>
       break
     }
+    case 'twin':
+      name = TWINS[`${p.con}.${p.i}`].name
+      text = TWINS[`${p.con}.${p.i}`].text
+      break
     case 'all':
       name = ui.tab === 'archive' ? 'All earlier stars' : 'All stars'
       break
@@ -452,9 +468,9 @@ function Row({ p, on }: { p: Pick; on: boolean }) {
     if (p.kind === 'con' && (!a || g.free)) unfold(p.id)
     else if (g.free) press()
   }
-  const look = `menu-row ${p.kind} ${on ? 'on' : ''} ${p.kind === 'star' && ui.open === p.con && rows().some((x) => x.kind === 'con' && x.id === p.con) ? 'kid' : ''}`
+  const look = `menu-row ${p.kind} ${on ? 'on' : ''} ${(p.kind === 'star' || p.kind === 'twin') && ui.open === p.con && rows().some((x) => x.kind === 'con' && x.id === p.con) ? 'kid' : ''}`
   const body = <><span><b>{name}</b>{text && <small>{text}</small>}</span>{end && <em>{end}</em>}</>
-  if (!g.free) return <button ref={ref} class={`${look} ${a?.can ? 'can' : ''}`} aria-pressed={on} onClick={click}>{body}</button>
+  if (!g.free || p.kind === 'twin') return <button ref={ref} class={`${look} ${a?.can ? 'can' : ''}`} aria-pressed={on} onClick={click}>{body}</button>
   const ids = p.kind === 'all' ? everyCon(ui.tab) : [p.kind === 'star' ? `${p.con}.${p.i}` : (p as { id: string }).id]
   const n = p.kind === 'con' && !lit(ids) ? CON[p.id].fx.filter((_, i) => g.isOn(`${p.id}.${i}`)).length && !s.swallowed.includes(p.id) : lit(ids)
   return (
@@ -511,6 +527,7 @@ function Tip({ pick, sx, sy }: { pick: Pick; sx: number; sy: number }) {
     : pick.kind === 'dark' ? [dark(pick.id).name, dark(pick.id).text]
     : pick.kind === 'power' ? [PHASES[+pick.id.slice(4) as PhaseId].name, power(pick)?.options[pick.k].map((e) => describe(e)).join(', ')]
     : pick.kind === 'star' ? [SKY[pick.con].stars[pick.i].name, effects(`${pick.con}.${pick.i}`)]
+    : pick.kind === 'twin' ? [TWINS[`${pick.con}.${pick.i}`].name]
     : []
   const left = sx / z + 250 > innerWidth / z
   return (

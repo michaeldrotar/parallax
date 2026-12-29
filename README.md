@@ -97,6 +97,8 @@ One save in the browser's local storage. Settings has a code to back it up or mo
 
 Only one window plays at a time, so that a save cannot earn twice ([`src/ui/seat.ts`](src/ui/seat.ts)). Any other runs nothing until the first closes or the player chooses to play there, and only then reads the save. Previews with `?dev` are exempt.
 
+Zoomed right in, a few lit stars come apart into the two that they really are. The second is only to look at, and selecting it explains the pair. They are in [`src/data/twins.ts`](src/data/twins.ts).
+
 Star sizes and colours follow the real stars' brightness and colour. Constellation figures are from [d3-celestial](https://github.com/ofrohn/d3-celestial), under the BSD 3-Clause licence, and power icons are from [Lucide](https://lucide.dev), under the ISC licence.
 
 ## Copyright
