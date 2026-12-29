@@ -21,8 +21,6 @@ import { Shell } from './ui/shell'
 import './ui/style.css'
 
 const q = new URLSearchParams(location.search)
-app.dev = q.has('dev')
-if (app.dev) useSlot('dev')
 
 function start() {
   const ui = document.getElementById('ui')!
@@ -130,9 +128,19 @@ function start() {
   addEventListener('pagehide', save)
 }
 
-// Previews never count, so any number of them may run.
-if (app.dev) start()
-else {
+/** Previews are only for admins and for local copies. To anyone else `?dev` means nothing: https://github.com/michaeldrotar/stay-put-games#admin-pages */
+async function mayPreview(): Promise<boolean> {
+  if (import.meta.env.DEV || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return true
+  const script = 'https://www.stayputgames.com/admin/is-admin.js'
+  return import(/* @vite-ignore */ script).then((it) => it.isAdmin()).catch(() => false)
+}
+
+app.dev = q.has('dev') && (await mayPreview())
+if (app.dev) {
+  // Previews never count, so any number of them may run.
+  useSlot('dev')
+  start()
+} else {
   sit('parallax', {
     play: start,
     wait: (take) => render(<Elsewhere take={take} />, document.getElementById('ui')!),
