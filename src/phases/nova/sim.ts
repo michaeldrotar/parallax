@@ -38,6 +38,8 @@ const PAY = 16.5
 export const SHARE = 0.27
 /** What a star is worth by how many elements it holds. */
 export const MIXED = [1, 1, 1.45, 2.1, 2.1]
+/** Waves whose sum folds the gas: across, down, speed, start and strength. */
+const WAVES = [[0.55, 0.21, 0.11, 0, 1.5], [-0.24, 0.62, -0.09, 0, 1.5], [0.93, -0.71, 0.07, 0, 0.7], [0.31, 1.13, 0.13, 1.3, 0.6]]
 const CHAIN_TIME = 7
 const CHAIN_DIST = 6.5
 
@@ -80,6 +82,8 @@ export class GasSim {
   fy = new Float32Array(0)
   private tmp = new Float32Array(0)
   private dens = new Float32Array(0)
+  /** For each cell, its share of the outward flow, then the cosine and sine of every wave there at time 0. */
+  private still = new Float64Array(0)
 
   hands: Hand[] = [0, 1].map(() => ({ on: false, x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, got: 0, el: [0, 0, 0, 0] }))
   knots: Knot[] = []
@@ -162,6 +166,18 @@ export class GasSim {
     this.fy = new Float32Array(n)
     this.tmp = new Float32Array(n)
     this.dens = new Float32Array(n)
+    this.still = new Float64Array(n * 9)
+    for (let j = 0, k = 0; j < this.gh; j++)
+      for (let i = 0; i < this.gw; i++) {
+        const x = b.x0 + (i * (b.x1 - b.x0)) / (this.gw - 1)
+        const y = b.y0 + (j * (b.y1 - b.y0)) / (this.gh - 1)
+        const r = Math.hypot(x, y) + 0.001
+        this.still[k++] = ((0.42 + 1.5 * Math.exp(-r / 2.6)) * Math.min(1, r / 0.7)) / r
+        for (const [u, v, , start, a] of WAVES) {
+          this.still[k++] = a * Math.cos(u * x + v * y + start)
+          this.still[k++] = a * Math.sin(u * x + v * y + start)
+        }
+      }
   }
 
   /** Neighbouring gas shares an element, so colours come in lanes that fold together. */
@@ -365,7 +381,7 @@ export class GasSim {
       const q = j * gw + i
       const gx = Math.abs(tmp[q + 1]) - Math.abs(tmp[q - 1])
       const gy = Math.abs(tmp[q + gw]) - Math.abs(tmp[q - gw])
-      const g = Math.hypot(gx, gy)
+      const g = Math.sqrt(gx * gx + gy * gy)
       if (g < 0.02) continue
       const e = tmp[q] * 0.55 * dt
       hx[q] += (gy / g) * e
@@ -376,24 +392,22 @@ export class GasSim {
     const t = this.t * (this.calm ? 0.6 : 1)
     const out = (0.95 * (1 - p) ** 1.6 + 0.13) * (this.calm ? 0.7 : 1) + this.blast ** 2 * 5
     const amp = 0.17 + 0.2 * (1 - p)
-    for (let j = 0; j < gh; j++) {
+    // Derivatives of a stream function, so the folding never piles gas up.
+    const [[u1, v1], [u2, v2], [u3, v3], [u4, v4]] = WAVES
+    const [C1, C2, C3, C4] = WAVES.map((w) => Math.cos(w[2] * t))
+    const [S1, S2, S3, S4] = WAVES.map((w) => Math.sin(w[2] * t))
+    const { still } = this
+    for (let j = 0, q = 0, k = 0; j < gh; j++) {
       const y = box.y0 + j * cy
-      for (let i = 0; i < gw; i++) {
+      for (let i = 0; i < gw; i++, q++, k += 9) {
         const x = box.x0 + i * cx
-        const r = Math.hypot(x, y) + 0.001
-        const o = (out * (0.42 + 1.5 * Math.exp(-r / 2.6)) * Math.min(1, r / 0.7)) / r
-        // Derivatives of a stream function, so the folding never piles gas up.
-        const a1 = 0.55 * x + 0.21 * y + t * 0.11
-        const a2 = -0.24 * x + 0.62 * y - t * 0.09
-        const a3 = 0.93 * x - 0.71 * y + t * 0.07
-        const a4 = 0.31 * x + 1.13 * y + t * 0.13 + 1.3
-        const c1 = Math.cos(a1) * 1.5
-        const c2 = Math.cos(a2) * 1.5
-        const c3 = Math.cos(a3) * 0.7
-        const c4 = Math.cos(a4) * 0.6
-        const q = j * gw + i
-        fx[q] = hx[q] + x * o + amp * (0.21 * c1 + 0.62 * c2 - 0.71 * c3 + 1.13 * c4)
-        fy[q] = hy[q] + y * o - amp * (0.55 * c1 - 0.24 * c2 + 0.93 * c3 + 0.31 * c4)
+        const o = out * still[k]
+        const c1 = still[k + 1] * C1 - still[k + 2] * S1
+        const c2 = still[k + 3] * C2 - still[k + 4] * S2
+        const c3 = still[k + 5] * C3 - still[k + 6] * S3
+        const c4 = still[k + 7] * C4 - still[k + 8] * S4
+        fx[q] = hx[q] + x * o + amp * (v1 * c1 + v2 * c2 + v3 * c3 + v4 * c4)
+        fy[q] = hy[q] + y * o - amp * (u1 * c1 + u2 * c2 + u3 * c3 + u4 * c4)
       }
     }
   }
@@ -424,6 +438,13 @@ export class GasSim {
     const follow = this.blast > 0 ? 1 - Math.exp(-dt * (0.25 + 2.2 * (1 - this.blast))) : 1 - Math.exp(-dt * 7)
     const got = [0, 0]
     for (const h of this.hands) h.el.fill(0)
+    const active = this.hands.filter((h) => h.on)
+    // Too quick a stroke leaves the gas behind.
+    const holds = active.map((h) => {
+      const sp = Math.hypot(h.vx, h.vy)
+      return sp > 9 ? (9 / sp) ** 1.6 : 1
+    })
+    const gripped = 1 - Math.exp(-dt * 26)
     this.dens.fill(0)
     for (let i = 0; i < this.n; i++) {
       age[i] += dt
@@ -445,25 +466,22 @@ export class GasSim {
       let tx = (fx[q] * (1 - u) + fx[q + 1] * u) * (1 - v) + (fx[q + gw] * (1 - u) + fx[q + gw + 1] * u) * v
       let ty = (fy[q] * (1 - u) + fy[q + 1] * u) * (1 - v) + (fy[q + gw] * (1 - u) + fy[q + gw + 1] * u) * v
       let grip = 0
-      for (let k = 0; k < 2; k++) {
-        const h = this.hands[k]
-        if (!h.on) continue
+      for (let k = 0; k < active.length; k++) {
+        const h = active[k]
         const dx = h.x - px
         const dy = h.y - py
         const d2 = dx * dx + dy * dy
         if (d2 > R * R) continue
         const d = Math.sqrt(d2)
         const e = 1 - d2 / (R * R)
-        const sp = Math.hypot(h.vx, h.vy)
-        // Too quick a stroke leaves the gas behind.
-        const hold = sp > 9 ? (9 / sp) ** 1.6 : 1
+        const hold = holds[k]
         const w = Math.min(1, e * 2.4)
         const pull = 2.6 * Math.max(0, d / R - 0.22)
         tx += (h.vx * hold + (dx / (d + 0.05)) * pull * 2 - tx) * w
         ty += (h.vy * hold + (dy / (d + 0.05)) * pull * 2 - ty) * w
         grip = Math.max(grip, w)
         tag[i] = 1
-        got[k]++
+        got[this.hands.indexOf(h)]++
         h.el[this.el[i]]++
       }
       if (tag[i] > 0) {
@@ -481,7 +499,7 @@ export class GasSim {
           ty += ((dy / d) * g - (dx / d) * g * 0.9) * (1 - grip)
         }
       }
-      const f = grip > 0 ? 1 - Math.exp(-dt * 26) : follow
+      const f = grip > 0 ? gripped : follow
       vx[i] += (tx - vx[i]) * f
       vy[i] += (ty - vy[i]) * f
       x[i] = px + vx[i] * dt
