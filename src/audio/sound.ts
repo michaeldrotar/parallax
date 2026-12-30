@@ -31,17 +31,21 @@ export class Sound {
   /** How lively the scene is, 0 to 1. The music follows. */
   heat = 0.4
   private last = new Map<string, number>()
+  /** The player is elsewhere, and should hear nothing. */
+  private away = false
+  /** When it was last told to go on, which takes it a moment. */
+  private woken = -Infinity
   level = 0.7
   music = 0.5
 
   /** The browser is still waiting for a click or a key before it lets anything be heard. */
   get blocked() {
-    return this.ctx?.state === 'suspended' && document.hasFocus() && this.level + this.music > 0
+    return performance.now() - this.woken > 300 && this.ctx?.state === 'suspended' && document.hasFocus() && this.level + this.music > 0
   }
 
   /** Browsers may only allow sound after a gesture. Safe to call at any time. */
   unlock() {
-    if (this.ctx) return void (this.ctx.state === 'suspended' && document.hasFocus() && this.ctx.resume())
+    if (this.ctx) return void (this.ctx.state === 'suspended' && document.hasFocus() && this.level + this.music > 0 && this.ctx.resume())
     try {
       const c = (this.ctx = new AudioContext())
       this.out = c.createGain()
@@ -72,15 +76,24 @@ export class Sound {
     }
   }
   volume(level: number, music: number) {
+    const silent = this.level + this.music <= 0
     this.level = level
     this.music = music
     if (!this.ctx) return
     this.fx.gain.setTargetAtTime(level * 0.5, this.ctx.currentTime, 0.1)
     this.tune.gain.setTargetAtTime(music * 0.85, this.ctx.currentTime, 0.6)
+    // Once the last of the sound has faded, silence need not be worked out.
+    if (level + music > 0) silent && !this.away && this.wake()
+    else setTimeout(() => this.level + this.music > 0 || this.ctx?.suspend(), 2000)
   }
   suspend(yes: boolean) {
+    this.away = yes
     if (yes) this.ctx?.suspend()
-    else this.ctx?.resume()
+    else if (this.level + this.music > 0) this.wake()
+  }
+  private wake() {
+    this.woken = performance.now()
+    this.ctx?.resume()
   }
 
   /** Change to a phase's music, from the next bar. */

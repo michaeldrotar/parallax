@@ -65,6 +65,7 @@ export function runSaved(dt: number) {
 export function Rush() {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
+    if (!run) return
     let id = 0
     const draw = () => {
       id = requestAnimationFrame(draw)
@@ -74,7 +75,7 @@ export function Rush() {
     }
     draw()
     return () => cancelAnimationFrame(id)
-  }, [])
+  }, [!!run])
   return run && <div class="rush" ref={ref} aria-hidden="true"><b /><span /></div>
 }
 
