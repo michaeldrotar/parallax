@@ -2,7 +2,9 @@ import './moved'
 import '@fontsource-variable/outfit'
 import '@fontsource-variable/fraunces'
 import { render } from 'preact'
+import { openLoop } from 'stubworks/loop'
 import { Sound } from './audio/sound'
+import { fullRate, limitBehind } from './core/device'
 import { Game, SKY } from './core/game'
 import { jump } from './core/jump'
 import { report } from './core/report'
@@ -15,7 +17,6 @@ import { follow } from './ui/counts'
 import { direct, greet, toast } from './ui/director'
 import { Elsewhere } from './ui/elsewhere'
 import { press } from './ui/keys'
-import { paced } from './ui/pace'
 import { letGo, runSaved } from './ui/saved'
 import { mine, sit } from './ui/seat'
 import { Shell } from './ui/shell'
@@ -56,10 +57,7 @@ function start() {
   follow(game, !!saved)
   direct()
   render(<Shell />, ui)
-  sound.attend(document.hasFocus())
-  // Many browsers let a page that has been played before make sound at once. The rest wait for a gesture, and any will do.
-  sound.unlock()
-  for (const type of ['pointerdown', 'pointerup', 'click', 'keydown']) addEventListener(type, () => sound.unlock(), true)
+  sound.start()
   app.place = game.s.phase
   app.host.go(app.place)
   app.host.listen(document.getElementById('view')!)
@@ -112,16 +110,14 @@ function start() {
       save()
     }
   }
-  paced((now) => step === null && frame(now))
+  openLoop((now, draws) => {
+    // The game steps as it draws, so that it catches up on whatever was left out.
+    if (draws && step === null) frame(now)
+  }, { full: fullRate, limit: limitBehind }).wake()
   // Exact, repeatable frames for recording.
   if (app.dev) (window as any).px.step = (dt: number) => { step = dt; frame(performance.now()) }
 
-  document.addEventListener('visibilitychange', () => {
-    sound.attend(document.hasFocus())
-    if (document.hidden) save()
-  })
-  addEventListener('blur', () => sound.attend(false))
-  addEventListener('focus', () => sound.attend(true))
+  document.addEventListener('visibilitychange', () => document.hidden && save())
   addEventListener('pagehide', save)
 }
 

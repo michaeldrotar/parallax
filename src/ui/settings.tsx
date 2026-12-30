@@ -15,7 +15,6 @@ export function Settings() {
   const [note, setNote] = useState('')
   const [sure, setSure] = useState(false)
   const change = () => {
-    app.sound.unlock()
     hear()
     app.host.gfx.quality = set.quality
     redraw()

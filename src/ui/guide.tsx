@@ -62,7 +62,7 @@ export function Guide() {
         )}
         <div class="guide-keys">
           <p>{at.keys}</p>
-          <div class="wrap">{HOTKEYS.filter((h) => h.on()).map((h) => <span key={h.key}><kbd>{h.key}</kbd> {h.code === 'KeyR' ? PHASES[g.s.phase].panelName : h.name}</span>)}<span><kbd>Esc</kbd> Back or Settings</span></div>
+          <div class="wrap">{HOTKEYS.filter((h) => h.on()).map((h) => <span key={h.key}><kbd>{h.key}</kbd> {h.code === 'KeyR' ? PHASES[g.s.phase].panelName : h.name}</span>)}<span><kbd>M</kbd> Mute</span><span><kbd>Esc</kbd> Back or Settings</span></div>
           <p class="note">Wherever there are tabs, <kbd>Tab</kbd> goes to the next one and <kbd>Shift</kbd> <kbd>Tab</kbd> goes back. The arrow keys and <kbd>Enter</kbd> work inside them. While a panel is open, play with WASD and <kbd>Space</kbd>. In the star map, WASD moves across the stars.</p>
         </div>
         {past && <Button onClick={openPowers}><I.Figure /> Choose the power</Button>}
