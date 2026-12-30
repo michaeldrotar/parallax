@@ -49,11 +49,18 @@ export class Particles {
   }
 }
 
-/** Fading trail of recent positions. */
+/** Seconds between the points of a trail. */
+const SPACING = 1 / 60
+/** Fading trail of recent positions, equally long however many pictures a second are drawn. */
 export class Trail {
   pts: { x: number; y: number }[] = []
+  private due = SPACING
   constructor(private n = 22) {}
-  push(x: number, y: number) {
+  push(x: number, y: number, dt: number) {
+    this.due += dt
+    // In between, the newest point keeps up. Frames are never exactly on time.
+    if (this.due < SPACING - 0.002) return void (this.pts[this.pts.length - 1] = { x, y })
+    this.due = Math.max(0, Math.min(this.due - SPACING, SPACING / 2))
     this.pts.push({ x, y })
     if (this.pts.length > this.n) this.pts.shift()
   }

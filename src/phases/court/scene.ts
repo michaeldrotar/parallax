@@ -192,7 +192,7 @@ export const courtScene = ((ctx) => {
       for (const b of sim.balls) {
         let t = trails.get(b)
         if (!t) trails.set(b, (t = new Trail(ctx.place >= 4 ? 30 : 24)))
-        t.push(X(b.u, b.v), Y(b.u, b.v))
+        t.push(X(b.u, b.v), Y(b.u, b.v), dt)
       }
 
       if (ctx.place === 4 && game.s.phase === 4) {

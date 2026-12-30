@@ -6,6 +6,7 @@ import { app, hear, redraw } from './app'
 import * as I from './icons'
 import { toggleMute } from './keys'
 import { Button, Dialog, Slider } from './kit'
+import { fullRate, setFullRate } from './pace'
 
 export function Settings() {
   const s = app.game.own
@@ -19,9 +20,10 @@ export function Settings() {
     app.host.gfx.quality = set.quality
     redraw()
   }
-  const toggle = (k: 'calm' | 'sci' | 'keys', label: string, hint: string) => (
-    <label class="toggle"><span><b>{label}</b><small>{hint}</small></span><input type="checkbox" checked={set[k]} onChange={() => { set[k] = !set[k]; change() }} /></label>
+  const check = (on: boolean, flip: () => void, label: string, hint: string) => (
+    <label class="toggle"><span><b>{label}</b><small>{hint}</small></span><input type="checkbox" checked={on} onChange={() => { flip(); change() }} /></label>
   )
+  const toggle = (k: 'calm' | 'sci' | 'keys', label: string, hint: string) => check(set[k], () => { set[k] = !set[k] }, label, hint)
   const channel = (k: Channel, name: string, On: () => ComponentChildren, Off: () => ComponentChildren) => {
     const on = loud(set, k) > 0
     return (
@@ -54,6 +56,7 @@ export function Settings() {
             <option value="1">Sharp</option><option value="0.7">Balanced</option><option value="0.45">Fast</option>
           </select>
         </label>
+        {check(fullRate(), () => setFullRate(!fullRate()), 'Full frame rate', 'Smoother on screens faster than 60 Hz. Uses more battery.')}
         <div class="sec">
           <h3>Your save</h3>
           <p class="note">This browser saves your game. Copy your code to make a backup or move to another device.</p>

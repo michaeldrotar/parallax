@@ -15,6 +15,7 @@ import { follow } from './ui/counts'
 import { direct, greet, toast } from './ui/director'
 import { Elsewhere } from './ui/elsewhere'
 import { press } from './ui/keys'
+import { paced } from './ui/pace'
 import { letGo, runSaved } from './ui/saved'
 import { mine, sit } from './ui/seat'
 import { Shell } from './ui/shell'
@@ -110,11 +111,7 @@ function start() {
       save()
     }
   }
-  const loop = (now: number) => {
-    requestAnimationFrame(loop)
-    if (step === null) frame(now)
-  }
-  requestAnimationFrame(loop)
+  paced((now) => step === null && frame(now))
   // Exact, repeatable frames for recording.
   if (app.dev) (window as any).px.step = (dt: number) => { step = dt; frame(performance.now()) }
 
