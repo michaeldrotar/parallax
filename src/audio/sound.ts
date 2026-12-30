@@ -80,9 +80,9 @@ export class Sound {
     this.level = level
     this.music = music
     if (!this.ctx) return
-    this.fx.gain.setTargetAtTime(level * 0.5, this.ctx.currentTime, 0.1)
-    this.tune.gain.setTargetAtTime(music * 0.85, this.ctx.currentTime, 0.6)
-    // Once the last of the sound has faded, silence need not be worked out.
+    // Gone within 20 ms, without a click, and back within 0.15 s. When nothing is to be heard, neither is the echo.
+    for (const [{ gain }, to] of [[this.fx, level * 0.5], [this.tune, music * 0.85], [this.out, level + music > 0 ? 1 : 0]] as const) gain.setTargetAtTime(to, this.ctx.currentTime, to ? 0.04 : 0.003)
+    // Once the echo has died away unheard, silence need not be worked out.
     if (level + music > 0) silent && !this.away && this.wake()
     else setTimeout(() => this.level + this.music > 0 || this.ctx?.suspend(), 2000)
   }
@@ -114,7 +114,8 @@ export class Sound {
       const bar = this.composer.next()
       const beat = 60 / bar.bpm
       this.bars = [...this.bars.slice(-2), { at: this.nextBar, bar }]
-      if (this.music > 0) for (const t of bar.tones) this.perform(t, this.nextBar + t.at * beat + (t.voice === 'pad' ? 0 : Math.random() * 0.012), t.len * beat)
+      // Music plays on through a mute, so that it is there at once when it comes back.
+      if (this.music > 0 || this.level <= 0) for (const t of bar.tones) this.perform(t, this.nextBar + t.at * beat + (t.voice === 'pad' ? 0 : Math.random() * 0.012), t.len * beat)
       this.nextBar += 4 * beat
     }
   }
