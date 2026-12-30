@@ -9,8 +9,14 @@ import { BEAT, SHIELD_R, Swarm, shieldHalf, swarmSize, turn } from './swarm'
  * uP[0]: colour, plasma strength. uP[1]: core radius, streak glow, flow time, field strength.
  * uP[2]: hot colour, 0. uP[3]: sides, roundness, ripple radius, ripple strength.
  */
-const VESSEL = `
+const SWIRL = `
 mat2 rot(float a){ float c=cos(a), s=sin(a); return mat2(c,-s,s,c); }
+vec2 swirl(vec2 p){ float R = uP[1].x; return rot(uP[1].z*.12 - 1.1/(length(p)/R+.35)) * p / R; }
+float flow(vec2 q){ float ft = uP[1].z; return fbm(q*1.1 + vec2(ft*.09, -ft*.05)); }
+`
+/** Clouds outside, and the plasma's slowest flow. */
+const SOFT = SWIRL + `void main(){ vec2 p = world(); o = vec4(fbm(p*1.15 + 3.7 + uT*.006), length(p) < 1.06 ? flow(swirl(p)) : 0., 0., 0.); }`
+const VESSEL = SWIRL + `
 void main(){
   vec2 p = world(); float r = length(p); float a = atan(p.y, p.x);
   vec3 cool = uP[0].rgb, hot = uP[2].rgb;
@@ -18,7 +24,7 @@ void main(){
   float flat_ = (.5 + .5*cos(w*.5)) / cos(off); float rim = mix(flat_, 1., uP[3].y);
   float inside = smoothstep(rim+.012, rim-.012, r);
   vec2 sp = vec2(uv.x * uRes.x, (1.-uv.y) * uRes.y);
-  float n1 = fbm(p*1.15 + 3.7 + uT*.006);
+  float n1 = soft(0).x;
   vec3 c = mix(cool, vec3(.25,.2,.8), .55) * pow(n1, 3.) * .16;
   float s = dust(sp/26., .10) + .8*dust(sp/15. + 40., .06);
   c += vec3(.75,.85,1.) * s * .5 * (1.-inside) * smoothstep(1.02, 1.5, r);
@@ -27,9 +33,13 @@ void main(){
     float R = uP[1].x;
     float ft = uP[1].z;
     float k = r / R;
-    vec2 q = rot(ft*.12 - 1.1/(k+.35)) * p / R;
-    float f1 = fbm(q*1.1 + vec2(ft*.09, -ft*.05));
-    float f2 = fbm(q*2.3 - vec2(ft*.07, ft*.11) + f1*2.2);
+    float f1 = soft(0).y, f2 = 0.;
+    // Only the middle is hot enough to show its fine threads.
+    if (k < 2.6) {
+      vec2 q = swirl(p);
+      f1 = flow(q);
+      f2 = fbm(q*2.3 - vec2(ft*.07, ft*.11) + f1*2.2);
+    }
     float fil = pow(clamp(1.-abs(f2*2.-1.05), 0., 1.), 5.);
     float body = exp(-k*k*1.5);
     float veil = exp(-k*1.15);
@@ -343,7 +353,7 @@ export const reactorScene: SceneFactory = (ctx) => {
         [0.085 + 0.2 * prog + 0.045 * glow + beat * 0.12, Math.min(1.2, glow), flow, prog],
         [...h, 0],
         [sim.sides, sim.round, reach, wave ? wave.k * (1 - wk) * (ctx.calm ? 0.3 : 1) : 0],
-      ])
+      ], [SOFT])
       // The court it used to be.
       const past = clamp(1 - prog * 2.2)
       if (past > 0) {

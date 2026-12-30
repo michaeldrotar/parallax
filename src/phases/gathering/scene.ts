@@ -2,7 +2,7 @@ import type { Gfx, RGB } from '../../gfx/gfx'
 import { clamp, ease, mix, near, Particles, scale, TAU } from '../../scenes/fx'
 import type { Pointer, Scene, SceneCtx, SceneFactory } from '../../scenes/scene'
 import { kinds, type GatheringState } from './engine'
-import { DISC, HUES, orb } from './look'
+import { DISC, GAS, HUES, orb } from './look'
 import { FLOW, GatherSim, radius, RIM } from './sim'
 
 const VIEW = 127
@@ -220,7 +220,7 @@ class Gathering implements Scene {
     this.view = { s: g.cam.s, x: g.mid.x, y: g.mid.y }
     g.bloom = 0.5 + 0.2 * Math.min(1, this.pulse)
     const pulse = ctx.calm ? this.pulse * 0.4 : this.pulse
-    g.shade(DISC, [[t, age, this.core * (1 + 0.05 * Math.sin(t * 0.7) + 0.16 * fall + 0.1 * pulse), pulse + fall * 0.5], [sim.strain, this.heat, fall, 0]])
+    g.shade(DISC, [[t, age, this.core * (1 + 0.05 * Math.sin(t * 0.7) + 0.16 * fall + 0.1 * pulse), pulse + fall * 0.5], [sim.strain, this.heat, fall, 0]], [GAS])
     this.motes(g, age)
     this.rim(g)
     if (!sim.falling) this.sights(g)

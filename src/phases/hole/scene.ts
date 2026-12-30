@@ -5,7 +5,7 @@ import type { Pointer, SceneCtx, SceneFactory } from '../../scenes/scene'
 import { clamp, ease, mix, near, Particles, starColor, TAU } from '../../scenes/fx'
 import { env, own, toDepth, type HoleState } from './engine'
 import { Field, MAX_SPEED, MIN_SPEED, OUTER, predict, whirl, type Ball, type Light } from './field'
-import { HOLE } from './shader'
+import { FAR_CLOUDS, HOLE, RAY } from './shader'
 
 const PALE: RGB = [0.62, 0.8, 1]
 const GOLD: RGB = [1, 0.74, 0.32]
@@ -309,7 +309,7 @@ export const holeScene: SceneFactory = (ctx: SceneCtx) => {
         [left ** 1.2, 0.85 + 0.75 * eaten, clock % 9200, drift * 0.004],
         [9.6 + 1.6 * eaten, ctx.calm ? flare * 0.4 : flare, 0.42 * left ** 0.7, 0.04 * clamp((l?.level.jet ?? 0) / 60) * starve + 0.42 * flare],
         [clamp(0.3 + eaten * 0.7), pulse],
-      ])
+      ], [RAY, FAR_CLOUDS])
       if (dive >= 0) {
         g.fade = Math.min(g.fade, clamp((1 - dive) * 9))
         return

@@ -6,7 +6,15 @@
  * uP[0]: sun radius, shell radius, share of the shell built, turn (radians)
  * uP[1]: brightness of the shell, age of the sun 0 to 1, agitation, seconds for the surface
  */
-export const SUN_AND_SHELL = `
+const CORONA = `
+vec2 corona(vec2 d, float h, float T){ return vec2(fbm(d*2.6 + vec2(h*.9-T*.045, T*.03)), fbm(d*3.4 + vec2(-T*.018,T*.021))); }
+`
+/** Clouds in space and the outer corona, to be drawn soft. */
+export const HAZE = CORONA + `void main(){
+  vec2 s = world() / uP[0].x; float k = length(s);
+  o = vec4(fbm(vec2(uv.x*uRes.x, (1.-uv.y)*uRes.y)/430. + uT*.004), k < 3.7 ? corona(s/max(k,1e-3), k-1., uP[1].w) : vec2(0.), 0.);
+}`
+export const SUN_AND_SHELL = CORONA + `
 const float G = 1.6180340;
 const vec3 V[12] = vec3[12](
   vec3(0,1,G), vec3(0,-1,G), vec3(0,1,-G), vec3(0,-1,-G),
@@ -36,7 +44,7 @@ void main(){
   vec2 p = w / Rs; float r = length(p);
   vec2 q = vec2(uv.x*uRes.x, (1.-uv.y)*uRes.y);
   // Deep space, a little warm around the star.
-  float n1 = fbm(q/430. + uT*.004);
+  float n1 = soft(0).x;
   vec3 col = vec3(.018,.026,.075)*pow(n1,1.5)*1.8 + vec3(.10,.045,.02)*n1*exp(-r*1.4);
   float open = smoothstep(.2,1.05,r);
   col += vec3(.75,.85,1.)*(dust(q/25.,.12)+.8*dust(q/14.+40.,.07))*.5*open;
@@ -97,12 +105,15 @@ void main(){
   }
   if(k > .97 && k < 3.6){
     float h = k-1.;
-    float wisps = fbm(d*2.6 + vec2(h*.9-T*.045, T*.03));
+    // Near the edge the corona is too fine to be drawn soft.
+    float soft_ = smoothstep(1.4, 1.6, k);
+    vec2 fire = soft_ < 1. ? mix(corona(d, h, T), soft(0).yz, soft_) : soft(0).yz;
+    float wisps = fire.x;
     float fine = noise(d*9. + vec2(T*.05,h*2.-T*.12));
-    float corona = exp(-max(h,0.)*3.1)*(.20+.75*wisps*wisps*(.6+.8*fine));
-    col += hot*corona*.85;
+    float light = exp(-max(h,0.)*3.1)*(.20+.75*wisps*wisps*(.6+.8*fine));
+    col += hot*light*.85;
     // Slow arcs of fire standing on the edge.
-    float tongue = smoothstep(.50,.78,fbm(d*3.4+vec2(-T*.018,T*.021)));
+    float tongue = smoothstep(.50,.78,fire.y);
     float curl = .55+.45*sin(fine*7.+h*26.-T*.6);
     col += vec3(1.,.27,.05)*tongue*curl*exp(-max(h,0.)*(8.-3.*uP[1].z))*1.15*step(0.,h);
   }

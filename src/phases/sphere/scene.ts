@@ -3,7 +3,7 @@ import type { SceneFactory } from '../../scenes/scene'
 import { Particles, TAU, clamp, ease, mix, near, scale } from '../../scenes/fx'
 import { size, type SphereState } from './engine'
 import { SUN, aim, at, cells, makeBoard, trace, turns, type Beam, type Board, type Color, type Piece, type Trace } from './light'
-import { SUN_AND_SHELL } from './sky'
+import { HAZE, SUN_AND_SHELL } from './sky'
 
 /** Beam colours by which of red, green and blue they hold. */
 const TINT: RGB[] = [
@@ -259,7 +259,7 @@ export const sphereScene: SceneFactory = (ctx) => {
       g.shade(SUN_AND_SHELL, [
         [1.07 + 0.1 * age, R, 0.05 + 0.88 * age ** 0.85 + 0.05 * full, now * (ctx.calm ? 0.004 : 0.012)],
         [1 + flash * 0.7 + flat * 0.25, age, flash, now * (ctx.calm ? 0.4 : 1) % 3000],
-      ])
+      ], [HAZE])
       for (const h of hung) {
         const k = 1 - h.t / 5
         g.poly(h.x, h.y, h.r, 6, h.rot, [0.75, 0.36, 0.09], k * k * 0.42, 0, 0.1, 0.25)

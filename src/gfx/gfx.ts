@@ -16,6 +16,8 @@ export interface Rect {
 
 const FLOATS = 16
 const MAX = 24000
+/** Pieces in the band that a large ring is drawn with. */
+const BAND = 64
 
 const VS = `#version 300 es
 precision highp float;
@@ -26,6 +28,7 @@ layout(location=3) in vec4 C; // a0, span, glow strength, occlusion
 layout(location=4) in vec4 D; // rgb, alpha
 uniform vec4 uCam; // x, y, scale, pixel ratio
 uniform vec4 uRes; // width, height, centre x, centre y (css px)
+uniform float uBand; // 1: q runs along a ring and across it
 out vec2 vP; flat out vec4 vA, vB, vC, vD; flat out float vAA;
 void main(){
   float pad = B.x + B.y + B.z + 2.0 / uCam.z;
@@ -38,11 +41,16 @@ void main(){
   } else if (B.w > 2.5) {
     vec2 d = A.zw - A.xy; float L = max(length(d), 1e-6); vec2 t = d / L;
     w = (A.xy + A.zw) * 0.5 + d * 0.5 * q.x + vec2(-t.y, t.x) * q.y * pad;
+  } else if (uBand > 0.5) {
+    // Only the part of the ring that is there, not the square around all of it.
+    float p = pad - B.x, half_ = C.y * 0.5 + asin(min(p / B.x, 1.0)), pi = 3.14159265;
+    float a = C.x + C.y * 0.5 + min(half_, pi) * (half_ >= pi && q.x > 0.999 ? -1.0 : q.x);
+    w = A.xy + vec2(cos(a), sin(a)) * (q.y > 0.0 ? (B.x + p) / cos(pi / BAND.0) : B.x - p);
   } else w = A.xy + q * pad;
   vP = w; vA = A; vB = B; vC = C; vD = D; vAA = 0.75 / (uCam.z * uCam.w);
   vec2 px = (w - uCam.xy) * uCam.z + uRes.zw;
   gl_Position = vec4(px.x / uRes.x * 2.0 - 1.0, 1.0 - px.y / uRes.y * 2.0, 0.0, 1.0);
-}`
+}`.replace('BAND', `${BAND}`)
 
 const FS = `#version 300 es
 precision highp float;
@@ -101,7 +109,9 @@ c=pow(clamp(m,0.,1.),vec3(1./1.95)); c=mix(vec3(dot(c,vec3(.3,.6,.1))),c,1.12); 
 
 const SHADE_HEAD = `#version 300 es
 precision highp float; in vec2 uv; out vec4 o;
-uniform vec4 uCam, uRes; uniform float uT; uniform vec4 uP[8];
+uniform vec4 uCam, uRes; uniform float uT; uniform vec4 uP[8]; uniform sampler2D uSoft0, uSoft1;
+vec4 look(int i, vec2 at){ return i == 0 ? textureLod(uSoft0, at, 0.) : textureLod(uSoft1, at, 0.); }
+vec4 soft(int i){ return look(i, uv); }
 /** World position of this pixel. */
 vec2 world(){ vec2 px = vec2(uv.x, 1.-uv.y) * uRes.xy; return (px - uRes.zw) / uCam.z + uCam.xy; }
 float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
@@ -116,6 +126,13 @@ interface Target {
   tex: WebGLTexture
   w: number
   h: number
+}
+
+/** Numbers for a shader to look up, `w` across and `h` down, four to a place. Values between places are smoothed. */
+export interface Table {
+  w: number
+  h: number
+  data: Float32Array
 }
 
 interface TextItem {
@@ -162,13 +179,21 @@ export class Gfx {
   private loc = new Map<WebGLProgram, Map<string, WebGLUniformLocation | null>>()
   private vao: WebGLVertexArrayObject
   private quad: WebGLVertexArrayObject
+  private band: WebGLVertexArrayObject
+  /** Where the shapes waiting to be drawn change between large rings and all others. */
+  private turns: number[] = []
   private buf: WebGLBuffer
   private hdr!: Target
   private chain: Target[] = []
+  private soft: Target[] = []
+  private tables = new Map<Table, WebGLTexture>()
+  /** Nothing has been drawn to the picture since `begin`. */
+  private fresh = true
   private dpr = 1
   private texts: TextItem[] = []
   private ctx: CanvasRenderingContext2D
-  private textDirty = false
+  /** The words on screen now. */
+  private written: string | null = ''
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -190,18 +215,26 @@ export class Gfx {
     gl.bindVertexArray(this.quad)
     gl.enableVertexAttribArray(0)
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
-    this.vao = gl.createVertexArray()!
-    gl.bindVertexArray(this.vao)
-    gl.enableVertexAttribArray(0)
-    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
+    const strip = gl.createBuffer()!
+    gl.bindBuffer(gl.ARRAY_BUFFER, strip)
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(Array.from({ length: BAND + 1 }, (_, i) => [(i / BAND) * 2 - 1, -1, (i / BAND) * 2 - 1, 1]).flat()), gl.STATIC_DRAW)
     this.buf = gl.createBuffer()!
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buf)
     gl.bufferData(gl.ARRAY_BUFFER, this.data.byteLength, gl.DYNAMIC_DRAW)
-    for (let i = 0; i < 4; i++) {
-      gl.enableVertexAttribArray(i + 1)
-      gl.vertexAttribPointer(i + 1, 4, gl.FLOAT, false, FLOATS * 4, i * 16)
-      gl.vertexAttribDivisor(i + 1, 1)
-    }
+    ;[this.vao, this.band] = [q, strip].map((corners) => {
+      const vao = gl.createVertexArray()!
+      gl.bindVertexArray(vao)
+      gl.bindBuffer(gl.ARRAY_BUFFER, corners)
+      gl.enableVertexAttribArray(0)
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
+      for (let i = 1; i < 5; i++) {
+        gl.enableVertexAttribArray(i)
+        gl.vertexAttribDivisor(i, 1)
+      }
+      return vao
+    })
+    // What was written before its font arrived is written again.
+    document.fonts.addEventListener('loadingdone', () => (this.written = null))
     this.resize()
   }
 
@@ -229,11 +262,11 @@ export class Gfx {
     return m.get(name)!
   }
 
-  private target(w: number, h: number): Target {
+  private texture(w: number, h: number, data: Float32Array | null = null) {
     const gl = this.gl
     const tex = gl.createTexture()!
     gl.bindTexture(gl.TEXTURE_2D, tex)
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.FLOAT, data)
     for (const [k, v] of [
       [gl.TEXTURE_MIN_FILTER, gl.LINEAR],
       [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
@@ -241,6 +274,12 @@ export class Gfx {
       [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
     ] as const)
       gl.texParameteri(gl.TEXTURE_2D, k, v)
+    return tex
+  }
+
+  private target(w: number, h: number): Target {
+    const gl = this.gl
+    const tex = this.texture(w, h)
     const fb = gl.createFramebuffer()!
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb)
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0)
@@ -261,13 +300,15 @@ export class Gfx {
     const od = Math.min(devicePixelRatio || 1, 2)
     this.over.width = Math.round(w * od)
     this.over.height = Math.round(h * od)
-    for (const t of [this.hdr, ...this.chain])
+    this.written = ''
+    for (const t of [this.hdr, ...this.chain, ...this.soft])
       if (t) {
         gl.deleteFramebuffer(t.fb)
         gl.deleteTexture(t.tex)
       }
     this.hdr = this.target(this.canvas.width, this.canvas.height)
     this.chain = []
+    this.soft = []
     let cw = this.canvas.width
     let ch = this.canvas.height
     for (let i = 0; i < 6 && Math.min(cw, ch) > 16; i++) {
@@ -302,14 +343,23 @@ export class Gfx {
   }
 
   begin(t: number) {
-    const gl = this.gl
     this.t = t
     this.n = 0
+    this.turns = []
     this.alpha = 1
+    this.fresh = true
+  }
+
+  /** Draw to the picture. Whatever is prepared elsewhere comes first, so that the picture is never put away half done. */
+  open() {
+    const gl = this.gl
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.hdr.fb)
     gl.viewport(0, 0, this.hdr.w, this.hdr.h)
-    gl.clearColor(0, 0, 0, 1)
-    gl.clear(gl.COLOR_BUFFER_BIT)
+    if (this.fresh) {
+      gl.clearColor(0, 0, 0, 1)
+      gl.clear(gl.COLOR_BUFFER_BIT)
+      this.fresh = false
+    }
     gl.enable(gl.BLEND)
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
   }
@@ -322,6 +372,9 @@ export class Gfx {
   ) {
     if (a * this.alpha <= 0.002) return
     if (this.n >= MAX) this.flush()
+    // A ring much wider than it is thick leaves most of the square around it empty.
+    const ring = kind === 1 && r * this.cam.s > 100 && th + glow < r * 0.6
+    if (ring !== this.turns.length % 2 > 0) this.turns.push(this.n)
     const d = this.data
     let i = this.n++ * FLOATS
     d[i++] = x0; d[i++] = y0; d[i++] = x1; d[i++] = y1
@@ -374,12 +427,23 @@ export class Gfx {
   flush() {
     if (!this.n) return
     const gl = this.gl
+    this.open()
     gl.useProgram(this.prog)
     this.camera(this.prog)
-    gl.bindVertexArray(this.vao)
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buf)
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.data.subarray(0, this.n * FLOATS))
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.n)
+    this.turns.push(this.n)
+    let from = 0
+    this.turns.forEach((to, k) => {
+      if (to > from) {
+        gl.bindVertexArray(k % 2 ? this.band : this.vao)
+        for (let i = 0; i < 4; i++) gl.vertexAttribPointer(i + 1, 4, gl.FLOAT, false, FLOATS * 4, (from * FLOATS + i * 4) * 4)
+        gl.uniform1f(this.u(this.prog, 'uBand'), k % 2)
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, k % 2 ? BAND * 2 + 2 : 4, to - from)
+      }
+      from = to
+    })
+    this.turns = []
     this.n = 0
   }
 
@@ -393,12 +457,46 @@ export class Gfx {
    * Full-screen shader pass. `body` is GLSL that must define `void main()` and
    * write premultiplied colour to `o`. Helpers: world(), hash, noise, fbm,
    * dust; uniforms uT (seconds) and uP[8]. `o.a` hides what is behind it.
+   *
+   * Each of `soft` is another such body, for whatever has no fine detail, such
+   * as clouds. It is worked out for few points, and `body` reads it smoothed as
+   * `soft(0)`, `soft(1)`. A table is read with `look(0, place)`, also by the
+   * soft bodies after it.
    */
-  shade(body: string, params: readonly (readonly number[])[] = []) {
+  shade(body: string, params: readonly (readonly number[])[] = [], soft: readonly (string | Table)[] = []) {
     this.flush()
     const gl = this.gl
+    gl.disable(gl.BLEND)
+    soft.forEach((b, i) => {
+      let tex: WebGLTexture
+      gl.activeTexture(gl.TEXTURE0 + i)
+      if (typeof b === 'string') {
+        const t = (this.soft[i] ??= this.target(Math.ceil(this.w / 2), Math.ceil(this.h / 2)))
+        gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb)
+        gl.viewport(0, 0, t.w, t.h)
+        // Not to be read while it is drawn.
+        gl.bindTexture(gl.TEXTURE_2D, null)
+        this.pass(b, params)
+        tex = t.tex
+      } else {
+        tex = this.tables.get(b) ?? this.texture(b.w, b.h, b.data)
+        this.tables.set(b, tex)
+      }
+      gl.bindTexture(gl.TEXTURE_2D, tex)
+    })
+    gl.activeTexture(gl.TEXTURE0)
+    this.open()
+    this.pass(body, params)
+  }
+
+  private pass(body: string, params: readonly (readonly number[])[]) {
+    const gl = this.gl
     let p = this.shades.get(body)
-    if (!p) this.shades.set(body, (p = this.link(QUAD_VS, SHADE_HEAD + body)))
+    if (!p) {
+      this.shades.set(body, (p = this.link(QUAD_VS, SHADE_HEAD + body)))
+      gl.useProgram(p)
+      for (const i of [0, 1]) gl.uniform1i(this.u(p, `uSoft${i}`), i)
+    }
     gl.useProgram(p)
     this.camera(p)
     gl.uniform1f(this.u(p, 'uT'), this.t % 3600)
@@ -411,6 +509,7 @@ export class Gfx {
 
   end() {
     this.flush()
+    if (this.fresh) this.open()
     const gl = this.gl
     gl.disable(gl.BLEND)
     gl.bindVertexArray(this.quad)
@@ -460,21 +559,26 @@ export class Gfx {
   }
 
   private drawText() {
-    if (!this.texts.length && !this.textDirty) return
+    // Words that stay as they are need no drawing, and an empty layer is not laid over the picture at all.
+    const texts = this.texts
+    this.texts = []
+    const now = texts.length ? JSON.stringify([this.fade, texts]) : ''
+    if (now === this.written) return
+    this.written = now
     const c = this.ctx
     const d = this.over.width / this.w
     c.setTransform(d, 0, 0, d, 0, 0)
     c.clearRect(0, 0, this.w, this.h)
+    this.over.style.display = now ? '' : 'none'
+    if (!now) return
     c.textBaseline = 'middle'
     c.globalAlpha = this.fade
-    for (const t of this.texts) {
+    for (const t of texts) {
       c.font = `${t.weight} ${t.size}px "Outfit Variable", system-ui, sans-serif`
       c.textAlign = t.align
       c.fillStyle = t.css
       c.fillText(t.s, t.x, t.y)
     }
     c.globalAlpha = 1
-    this.textDirty = this.texts.length > 0
-    this.texts = []
   }
 }

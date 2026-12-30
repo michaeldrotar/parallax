@@ -1,6 +1,6 @@
 import { num } from '../../core/format'
 import type { Gfx, RGB } from '../../gfx/gfx'
-import { clamp, ease, mix, near, Particles, scale, SPACE, TAU, Trail } from '../../scenes/fx'
+import { clamp, ease, mix, near, Particles, scale, TAU, Trail } from '../../scenes/fx'
 import type { Pointer, SceneFactory } from '../../scenes/scene'
 import { BEATS, play, slots, type LoopState } from '../loop/engine'
 import { CourtSim, FACE, W, type Ball, type MoteKind } from './sim'
@@ -10,17 +10,33 @@ export const OTHER: RGB = [1, 0.7, 0.32]
 const WHITE: RGB = [1, 1, 1]
 const MOTE: Record<MoteKind, RGB> = { quicken: [0.3, 1, 0.75], split: [0.7, 0.45, 1], charge: [1, 0.62, 0.15], lantern: [1, 0.9, 0.6], prism: [1, 0.45, 0.9] }
 
-/** Light that builds along the court as the rally grows. uP[0]: colour, amount. uP[1]: portrait, progress. */
-const GLOW = `void main(){
-  vec2 w = world(); if (uP[1].x > .5) w = vec2(-w.y, w.x);
+/** Clouds in the sky, and in the light along the court. */
+const SOFT = `void main(){
+  vec2 q = vec2(uv.x * uRes.x, (1.-uv.y) * uRes.y) / 520.;
+  float n = fbm(q*1.3 + uT*.004); float m = fbm(q*2.1 - uT*.003 + n*1.5);
+  o = vec4(pow(n*m, 1.6), 0., 0., 0.);
+  vec2 w = world(); if (uP[3].x > .5) w = vec2(-w.y, w.x);
+  if (uP[3].y > .5 && abs(w.y) < .62 && abs(w.x) < 1.03) o.y = fbm(vec2(w.x*2.2 - uT*.06, w.y*3.) + fbm(w*3. + uT*.05)*1.6);
+}`
+
+/**
+ * The sky, and light that builds along the court as the rally grows.
+ * uP[0]: sky colour, amount. uP[1].x: star density. uP[2]: colour, amount. uP[3]: portrait, lit.
+ */
+const COURT = `void main(){
+  vec2 p = vec2(uv.x * uRes.x, (1.-uv.y) * uRes.y);
+  float s = dust(p/26., .10*uP[1].x) + .8*dust(p/15. + 40., .06*uP[1].x);
+  vec3 c = uP[0].rgb * soft(0).x * uP[0].a + vec3(.75,.85,1.) * s * .55;
+  vec2 w = world(); if (uP[3].x > .5) w = vec2(-w.y, w.x);
   float in_ = smoothstep(.6,.58,abs(w.y)) * smoothstep(1.01,.985,abs(w.x));
-  float n = fbm(vec2(w.x*2.2 - uT*.06, w.y*3.) + fbm(w*3. + uT*.05)*1.6);
-  float band = pow(n, 4.2) * 1.9 + .012;
-  float edge = pow(abs(w.y)/.6, 6.) * .16;
-  vec3 c = uP[0].rgb * (band + edge) * uP[0].a * in_;
-  c += uP[2].rgb * uP[2].a * exp(-pow((w.x + 1.) * 2.4, 2.)) * in_ * .16;
-  c += uP[3].rgb * uP[3].a * exp(-pow((w.x - 1.) * 2.4, 2.)) * in_ * .16;
-  o = vec4(c, 0.);
+  if (uP[3].y > .5 && in_ > 0.) {
+    float band = pow(soft(0).y, 4.2) * 1.9 + .012;
+    float edge = pow(abs(w.y)/.6, 6.) * .16;
+    c += uP[2].rgb * (band + edge) * uP[2].a * in_;
+    c += uP[4].rgb * uP[4].a * exp(-pow((w.x + 1.) * 2.4, 2.)) * in_ * .16;
+    c += uP[5].rgb * uP[5].a * exp(-pow((w.x - 1.) * 2.4, 2.)) * in_ * .16;
+  }
+  o = vec4(c, 1.);
 }`
 
 /** The Dark, the Court, the Rally and the Loop: one place that slowly becomes visible. */
@@ -202,8 +218,14 @@ export const courtScene = ((ctx) => {
       const place = ctx.place
       const open = place > 1 ? 1 : 0
       const c3: RGB = place >= 4 ? [0.42, 0.34, 1] : [0.1, 0.62, 0.62]
-      g.shade(SPACE, [[...scale(place >= 4 ? [0.2, 0.18, 0.55] : [0.1, 0.18, 0.4], 0.8), 0.55 * there * (place >= 3 ? 1 : 0.5)], [there * (place >= 3 ? 0.8 : 0.35)]])
-      if (warmth > 0.01) g.shade(GLOW, [[...c3, warmth * (1 + flare * 0.5)], [tall ? 1 : 0], [...YOU, (0.25 + sim.me.flash) * open], [...OTHER, (0.25 + sim.other.flash) * there]])
+      g.shade(COURT, [
+        [...scale(place >= 4 ? [0.2, 0.18, 0.55] : [0.1, 0.18, 0.4], 0.8), 0.55 * there * (place >= 3 ? 1 : 0.5)],
+        [there * (place >= 3 ? 0.8 : 0.35)],
+        [...c3, warmth * (1 + flare * 0.5)],
+        [tall ? 1 : 0, warmth > 0.01 ? 1 : 0],
+        [...YOU, (0.25 + sim.me.flash) * open],
+        [...OTHER, (0.25 + sim.other.flash) * there],
+      ], [SOFT])
 
       // How much of the court can be seen at u: light spreads from you, and falls from the ball.
       const vis = (u: number) => {
