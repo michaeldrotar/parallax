@@ -6,6 +6,7 @@ import { GasPaint } from './gas'
 import { GasSim, MIXED, SHARE, type NewStar } from './sim'
 
 const C = ELEMENTS.map((e) => e.color)
+const GRAINS = C.map((c): RGB => [c[0] * 0.9 + 0.35, c[1] * 0.9 + 0.32, c[2] * 0.9 + 0.35])
 /** The same number every time for the same seed. */
 const rand = (i: number) => {
   const v = Math.sin(i * 127.1 + 11.7) * 43758.5453
@@ -373,11 +374,10 @@ export const novaScene: SceneFactory = (ctx) => {
       if (!held && sim.bright[i] < 1.15 && !streak && i % 5) continue
       const k = Math.min(1, sim.age[i] / 2.5, (sim.life[i] - sim.age[i]) / 2.5)
       if (k <= 0) continue
-      const c = C[sim.el[i]]
       const tw = 0.6 + 0.4 * Math.sin(t * (0.6 + (i % 7) * 0.2) + i)
       const r = 0.013 + 0.009 * sim.bright[i] + (sim.rich[i] ? 0.012 : 0)
       const al = k * cool * (held ? 0.45 + 0.35 * sim.tag[i] : 0.42 * tw) * (sim.rich[i] ? 1.6 : 1)
-      const hue: RGB = [c[0] * 0.9 + 0.35, c[1] * 0.9 + 0.32, c[2] * 0.9 + 0.35]
+      const hue = GRAINS[sim.el[i]]
       const v = Math.abs(sim.vx[i]) + Math.abs(sim.vy[i])
       if (v > 2.6) g.line(sim.x[i], sim.y[i], sim.x[i] - sim.vx[i] * 0.045, sim.y[i] - sim.vy[i] * 0.045, r * 0.8, hue, al, r * 3, 0.35)
       else g.disc(sim.x[i], sim.y[i], r, hue, al, r * 4, 0.4)
