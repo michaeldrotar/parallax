@@ -18,17 +18,18 @@ const FLOATS = 16
 const MAX = 24000
 /** Pieces in the band that a large ring is drawn with. */
 const BAND = 64
+/** So few other shapes between two large rings are drawn with the band's pieces too, as one lot. */
+const FEW = 24
 
 const VS = `#version 300 es
 precision highp float;
 layout(location=0) in vec2 q;
 layout(location=1) in vec4 A; // p0, p1
-layout(location=2) in vec4 B; // radius, thickness, glow, kind
+layout(location=2) in vec4 B; // radius, thickness, glow, kind; 1.25: a ring for which q runs along it and across it
 layout(location=3) in vec4 C; // a0, span, glow strength, occlusion
 layout(location=4) in vec4 D; // rgb, alpha
 uniform vec4 uCam; // x, y, scale, pixel ratio
 uniform vec4 uRes; // width, height, centre x, centre y (css px)
-uniform float uBand; // 1: q runs along a ring and across it
 out vec2 vP; flat out vec4 vA, vB, vC, vD; flat out float vAA;
 void main(){
   float pad = B.x + B.y + B.z + 2.0 / uCam.z;
@@ -41,7 +42,7 @@ void main(){
   } else if (B.w > 2.5) {
     vec2 d = A.zw - A.xy; float L = max(length(d), 1e-6); vec2 t = d / L;
     w = (A.xy + A.zw) * 0.5 + d * 0.5 * q.x + vec2(-t.y, t.x) * q.y * pad;
-  } else if (uBand > 0.5) {
+  } else if (B.w > 1.1 && B.w < 1.5) {
     // Only the part of the ring that is there, not the square around all of it.
     float p = pad - B.x, half_ = C.y * 0.5 + asin(min(p / B.x, 1.0)), pi = 3.14159265;
     float a = C.x + C.y * 0.5 + min(half_, pi) * (half_ >= pi && q.x > 0.999 ? -1.0 : q.x);
@@ -374,11 +375,16 @@ export class Gfx {
     if (this.n >= MAX) this.flush()
     // A ring much wider than it is thick leaves most of the square around it empty.
     const ring = kind === 1 && r * this.cam.s > 100 && th + glow < r * 0.6
-    if (ring !== this.turns.length % 2 > 0) this.turns.push(this.n)
+    const { turns } = this
+    if (ring !== turns.length % 2 > 0) {
+      if (ring && turns.length && this.n - turns.at(-1)! < FEW) turns.pop()
+      // From the band back to the square, unless the next ring comes soon.
+      else turns.push(this.n)
+    }
     const d = this.data
     let i = this.n++ * FLOATS
     d[i++] = x0; d[i++] = y0; d[i++] = x1; d[i++] = y1
-    d[i++] = r; d[i++] = th; d[i++] = glow; d[i++] = kind
+    d[i++] = r; d[i++] = th; d[i++] = glow; d[i++] = ring ? 1.25 : kind
     d[i++] = a0; d[i++] = span; d[i++] = gs; d[i++] = occ
     d[i++] = c[0]; d[i++] = c[1]; d[i++] = c[2]; d[i] = a * this.alpha
   }
@@ -438,7 +444,6 @@ export class Gfx {
       if (to > from) {
         gl.bindVertexArray(k % 2 ? this.band : this.vao)
         for (let i = 0; i < 4; i++) gl.vertexAttribPointer(i + 1, 4, gl.FLOAT, false, FLOATS * 4, (from * FLOATS + i * 4) * 4)
-        gl.uniform1f(this.u(this.prog, 'uBand'), k % 2)
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, k % 2 ? BAND * 2 + 2 : 4, to - from)
       }
       from = to
