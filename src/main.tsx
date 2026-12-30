@@ -56,6 +56,7 @@ function start() {
   follow(game, !!saved)
   direct()
   render(<Shell />, ui)
+  sound.attend(document.hasFocus())
   // Many browsers let a page that has been played before make sound at once. The rest wait for a gesture, and any will do.
   sound.unlock()
   for (const type of ['pointerdown', 'pointerup', 'click', 'keydown']) addEventListener(type, () => sound.unlock(), true)
@@ -116,12 +117,11 @@ function start() {
   if (app.dev) (window as any).px.step = (dt: number) => { step = dt; frame(performance.now()) }
 
   document.addEventListener('visibilitychange', () => {
-    sound.suspend(document.hidden || !document.hasFocus())
+    sound.attend(document.hasFocus())
     if (document.hidden) save()
   })
-  // Another window or app in front: the game may still be in sight, but it should not be heard.
-  addEventListener('blur', () => sound.suspend(true))
-  addEventListener('focus', () => sound.suspend(document.hidden))
+  addEventListener('blur', () => sound.attend(false))
+  addEventListener('focus', () => sound.attend(true))
   addEventListener('pagehide', save)
 }
 

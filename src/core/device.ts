@@ -20,3 +20,5 @@ function kept(name: string) {
 export const fullRate = kept('full-rate')
 /** Draw fewer while another window has the focus. */
 export const limitBehind = kept('limit-behind')
+/** Keep the sound on then. */
+export const soundBehind = kept('sound-behind')
