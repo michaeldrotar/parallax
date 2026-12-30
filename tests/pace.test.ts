@@ -59,7 +59,7 @@ it('draws 30 a second behind another window if the player asks for it, and not o
   expect(d.second(120)).toBe(120)
 })
 
-it.each(['fullRate', 'limitBehind'] as const)('remembers %s on this device, but not in a save', async (name) => {
+it.each(['fullRate', 'limitBehind', 'soundBehind'] as const)('remembers %s on this device, but not in a save', async (name) => {
   const d = await device()
   expect(d[name]()).toBe(false)
   const before = encode(fresh(0))

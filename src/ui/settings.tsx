@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact'
 import { useState } from 'preact/hooks'
-import { fullRate, limitBehind } from '../core/device'
+import { fullRate, limitBehind, soundBehind } from '../core/device'
 import { clear, decode, encode, store } from '../core/save'
 import { loud, muteOne, setLevel, type Channel } from '../audio/mute'
 import { app, hear, redraw } from './app'
@@ -48,6 +48,7 @@ export function Settings() {
         {channel('sound', 'Sounds', I.Sound, I.Mute)}
         {channel('music', 'Music', I.Music, I.NoMusic)}
         <Button on={set.mute} onClick={toggleMute}>{set.mute ? 'Unmute' : 'Mute everything'} <kbd>M</kbd></Button>
+        {check(soundBehind(), () => soundBehind(!soundBehind()), 'Play sound in background', 'Keeps the sound on while you use another window.')}
         {check(!set.keys, () => { set.keys = !set.keys }, 'Paddle follows the mouse', 'Only matters early in the game, before your paddle plays by itself.')}
         {toggle('calm', 'Less motion', 'Less shaking and softer flashes')}
         {toggle('sci', 'Scientific notation', '1.23e9 instead of 1.23B')}

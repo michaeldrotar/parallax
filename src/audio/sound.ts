@@ -1,3 +1,4 @@
+import { soundBehind } from '../core/device'
 import { Composer, MOODS, type Bar, type Tone } from './compose'
 
 /** All sound is synthesised: soft bells for events, and music that is written as it plays. */
@@ -40,12 +41,14 @@ export class Sound {
 
   /** The browser is still waiting for a click or a key before it lets anything be heard. */
   get blocked() {
-    return performance.now() - this.woken > 300 && this.ctx?.state === 'suspended' && document.hasFocus() && this.level + this.music > 0
+    return performance.now() - this.woken > 300 && this.ctx?.state === 'suspended' && !this.away && this.level + this.music > 0
   }
 
   /** Browsers may only allow sound after a gesture. Safe to call at any time. */
   unlock() {
-    if (this.ctx) return void (this.ctx.state === 'suspended' && document.hasFocus() && this.level + this.music > 0 && this.ctx.resume())
+    // Not every browser says so when the player comes back.
+    if (this.away && !document.hidden && document.hasFocus()) this.attend(true)
+    if (this.ctx) return void (this.ctx.state === 'suspended' && !this.away && this.level + this.music > 0 && this.ctx.resume())
     try {
       const c = (this.ctx = new AudioContext())
       this.out = c.createGain()
@@ -71,6 +74,7 @@ export class Sound {
       this.volume(this.level, this.music)
       this.play(this.phase)
       setInterval(() => this.write(), 100)
+      if (this.away) c.suspend()
     } catch {
       this.ctx = null
     }
@@ -86,10 +90,13 @@ export class Sound {
     if (level + music > 0) silent && !this.away && this.wake()
     else setTimeout(() => this.level + this.music > 0 || this.ctx?.suspend(), 2000)
   }
-  suspend(yes: boolean) {
-    this.away = yes
-    if (yes) this.ctx?.suspend()
+  /** Whether the player is here or in another window. Out of sight nothing happens, so that only the music could go on. */
+  attend(here: boolean) {
+    this.away = document.hidden ? !soundBehind() || this.music <= 0 : !here && !soundBehind()
+    if (this.away) this.ctx?.suspend()
     else if (this.level + this.music > 0) this.wake()
+    // The next chance may be a second away.
+    if (this.ctx) this.write()
   }
   private wake() {
     this.woken = performance.now()
@@ -109,7 +116,8 @@ export class Sound {
     const c = this.ctx!
     if (c.state !== 'running' || !this.composer) return
     if (this.nextBar < c.currentTime) this.nextBar = c.currentTime + 0.15
-    while (this.nextBar < c.currentTime + 0.6) {
+    // Out of sight, browsers may let this run only once a second.
+    while (this.nextBar < c.currentTime + (document.hidden ? 2.5 : 0.6)) {
       this.composer.heat = this.heat
       const bar = this.composer.next()
       const beat = 60 / bar.bpm
