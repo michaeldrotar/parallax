@@ -23,7 +23,7 @@ export function Settings() {
   const check = (on: boolean, flip: () => void, label: string, hint: string) => (
     <label class="toggle"><span><b>{label}</b><small>{hint}</small></span><input type="checkbox" checked={on} onChange={() => { flip(); change() }} /></label>
   )
-  const toggle = (k: 'calm' | 'sci' | 'keys', label: string, hint: string) => check(set[k], () => { set[k] = !set[k] }, label, hint)
+  const toggle = (k: 'calm' | 'sci', label: string, hint: string) => check(set[k], () => { set[k] = !set[k] }, label, hint)
   const channel = (k: Channel, name: string, On: () => ComponentChildren, Off: () => ComponentChildren) => {
     const on = loud(set, k) > 0
     return (
@@ -48,7 +48,7 @@ export function Settings() {
         {channel('sound', 'Sounds', I.Sound, I.Mute)}
         {channel('music', 'Music', I.Music, I.NoMusic)}
         <Button on={set.mute} onClick={toggleMute}>{set.mute ? 'Unmute' : 'Mute everything'} <kbd>M</kbd></Button>
-        {toggle('keys', 'Steer with keys only', 'Move the mouse without moving your paddle')}
+        {check(!set.keys, () => { set.keys = !set.keys }, 'Paddle follows the mouse', 'Only matters early in the game, before your paddle plays by itself.')}
         {toggle('calm', 'Less motion', 'Less shaking and softer flashes')}
         {toggle('sci', 'Scientific notation', '1.23e9 instead of 1.23B')}
         <label class="field">Picture

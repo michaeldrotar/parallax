@@ -207,8 +207,8 @@ export class Host {
       if (!this.overlay) type === 'down' ? this.pressed.add(e.pointerId) : type !== 'move' && this.pressed.delete(e.pointerId)
       if (!target?.pointer) return
       if (this.racing && !this.overlay && (type === 'down' || type === 'move')) return
-      // Steering by keys: the mouse is for the interface, and for holding and pressing where a phase needs that.
-      if (!this.overlay && this.game.s.settings.keys && e.pointerType === 'mouse' && (this.place < 4 || (type === 'move' && !e.buttons))) return
+      // The player may not want the paddle to follow the mouse. From The Loop on it plays by itself.
+      if (!this.overlay && this.game.s.settings.keys && e.pointerType === 'mouse' && this.place < 4) return
       const w = this.gfx.toWorld(e.clientX, e.clientY)
       const f = this.fingers.get(e.pointerId)
       target.pointer({ type, x: w.x, y: w.y, sx: e.clientX, sy: e.clientY, held: e.pointerType !== 'mouse' || (e.buttons & 3) > 0, touch: e.pointerType !== 'mouse', alt: e.shiftKey || (e.buttons & 2) > 0 || (!!f && [...this.fingers.keys()][0] !== e.pointerId) })

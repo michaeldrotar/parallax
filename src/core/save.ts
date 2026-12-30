@@ -50,6 +50,7 @@ export interface Save {
   bond: Partial<Record<PhaseId, number>>
   filaments: [string, string][]
   keep: string[]
+  /** `keys`: the paddle does not follow the mouse. */
   settings: { sound: number; music: number; sci: boolean; calm: boolean; quality: number; keys: boolean; soundOff: boolean; musicOff: boolean; mute: boolean }
 }
 
