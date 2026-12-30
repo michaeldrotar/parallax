@@ -24,7 +24,6 @@ export const HOTKEYS: { code: string; key: string; name: string; on: () => boole
   { code: 'KeyN', key: 'N', name: 'Dream', on: () => app.game.s.cycle > 1, go: () => show('dream') },
   { code: 'KeyJ', key: 'J', name: 'Journal', on: awake, go: () => { show('journal'); begin() } },
   { code: 'KeyH', key: 'H', name: 'Help', on: awake, go: () => show('guide') },
-  { code: 'KeyO', key: 'O', name: 'Settings', on: awake, go: () => { show('settings'); begin() } },
   { code: 'KeyM', key: 'M', name: 'Mute', on: () => true, go: toggleMute },
 ]
 
@@ -103,13 +102,20 @@ export function press(e: KeyboardEvent): boolean {
   const modal = document.querySelector('.modal')
   const focused = el !== document.body && el.matches?.(':focus-visible')
   if (e.code === 'Escape') {
+    // Held down, it must not go on to open what it has just closed.
+    if (e.repeat) return true
     if (typing) return el.blur(), true
     if (app.away) return (app.away = null), redraw(), true
     if (modal) return show(null), true
     if (app.sky) return skyKey(e) || (toggleSky(), true)
     if (app.view) return show(null), true
     if (focused) return el.blur(), true
-    return app.host.key(e.code, true)
+    if (app.host.key(e.code, true)) return true
+    // With nothing to close, it opens the settings.
+    if (app.hush || !awake()) return false
+    show('settings')
+    begin()
+    return true
   }
   // Tab goes from tab to tab, the way shoulder buttons would, and does nothing where there are none.
   if (e.code === 'Tab') {

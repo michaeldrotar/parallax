@@ -117,7 +117,7 @@ export function Shell() {
           {s.cycle > 1 && <Corner view="dream" name="Dream" hot="N" icon={<I.Moon />} />}
           <Corner view="guide" name="Help" hot="H" icon={<I.Help />} />
           <Corner view="journal" name="Journal" hot="J" icon={<I.Book />} fresh={newPlaces()} />
-          <Corner view="settings" name="Settings" hot="O" icon={<I.Gear />} />
+          <Corner view="settings" name="Settings" hot="Esc" icon={<I.Gear />} />
         </nav>
       )}
       {!app.sky && (

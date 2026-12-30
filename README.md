@@ -17,7 +17,7 @@ Add `?dev` to the game's address for a bar that jumps between phases, or go stra
 
 ## Controls
 
-Mouse, touch and keyboard can each do everything. Arrow keys or WASD play the scene; Enter or Space presses. `E` opens the star map, `R` the build panel, `J` the journal, `M` mutes everything, and `H` opens the guide, which lists the rest. Wherever there are tabs, Tab and Shift+Tab move between them like a controller's shoulder buttons, the arrow keys move inside one, and Escape closes. On the rings of The Loop and The Reactor, left and right go round, up and down move through the choices, and number keys pick one at once. In the star map, up and down move through a list, left and right change tabs, Enter lights the selected star or uses the selected power, and WASD moves over the map. Clicking a star on the map selects it. Settings can stop the mouse from steering the paddle.
+Mouse, touch and keyboard can each do everything. Arrow keys or WASD play the scene; Enter or Space presses. `E` opens the star map, `R` the build panel, `J` the journal, `M` mutes everything, and `H` opens the guide, which lists the rest. Wherever there are tabs, Tab and Shift+Tab move between them like a controller's shoulder buttons, the arrow keys move inside one, and Escape closes or goes back. With nothing to close, Escape opens the settings. On the rings of The Loop and The Reactor, left and right go round, up and down move through the choices, and number keys pick one at once. In the star map, up and down move through a list, left and right change tabs, Enter lights the selected star or uses the selected power, and WASD moves over the map. Clicking a star on the map selects it. Settings can stop the mouse from steering the paddle.
 
 ## Phases
 
