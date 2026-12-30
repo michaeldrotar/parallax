@@ -3,7 +3,7 @@ import type { SceneCtx, SceneFactory } from '../../scenes/scene'
 import { clamp, ease, mix, near, Particles, scale, TAU } from '../../scenes/fx'
 import { AHEAD, Breath, type Ember } from './breath'
 import { ELEMENTS, flow, shells, type GiantState } from './engine'
-import { STAR } from './shader'
+import { AROUND, BEND, STAR } from './shader'
 
 /** One turn of the sky takes this long; three breaths fit around the star. */
 const TURN = TAU / 36
@@ -266,7 +266,7 @@ export const giantScene: SceneFactory = (ctx: SceneCtx) => {
         [core, clamp((prog - 0.3) / 0.6), flicker, speed],
         [...rings, clamp((prog - 0.2) / 0.5) * 0.9],
         [lit * 0.7, b.v, 0, 0],
-      ])
+      ], [AROUND, BEND])
 
       // The burning shells around the heart, one for each that is open.
       const n = shells(game)

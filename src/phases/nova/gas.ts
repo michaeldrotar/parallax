@@ -46,11 +46,31 @@ precision highp float; in vec4 c; out vec4 o;
 void main(){ vec2 p = gl_PointCoord * 2. - 1.; float d = dot(p, p); if (d > 1.) discard; float f = 1. - d; o = c * f * f; }`
 
 const col = (i: number) => `vec3(${ELEMENTS[i].color.map((v) => v.toFixed(3)).join(',')})`
-const LIGHT = `#version 300 es
+const EDGE = `
+vec2 g = (w + warp * .55 - box.xy) / (box.zw - box.xy);
+vec2 edge = smoothstep(vec2(0.), vec2(.09), g) * smoothstep(vec2(0.), vec2(.09), 1. - g);
+float in_ = edge.x * edge.y;
+vec4 d = texture(dye, clamp(g, 0., 1.)) * in_;
+float T = dot(d, vec4(1.));
+`
+/** The slow shapes in the gas: its folds, its dark lanes, and how it is warped. They have no fine detail, so they are worked out for few points. */
+const FOLDS = `#version 300 es
 precision highp float; in vec2 uv; out vec4 o;
-uniform sampler2D dye, lit; uniform vec4 cam, res, box, k, shock; uniform vec2 grid;
+uniform sampler2D dye; uniform vec4 cam, res, box, k;
 ${NOISE}
 float fbm(vec2 p){ float a=.5,s=0.; for(int i=0;i<4;i++){ s+=a*noise(p); p=mat2(1.6,1.2,-1.2,1.6)*p; a*=.5; } return s; }
+void main(){
+  vec2 w = (vec2(uv.x, 1. - uv.y) * res.xy - res.zw) / cam.z + cam.xy;
+  float t = k.y;
+  vec2 warp = vec2(noise(w * .9 + t * .02), noise(w * .9 + 31. - t * .017)) - .5;
+  ${EDGE}
+  o = vec4(fbm(w * 1.25 + warp * 1.6 + vec2(d.x - d.y, d.z - d.w) * .22 + t * .008), fbm(w * .52 + 9. + warp * 1.2 - t * .005 + T * .05), warp);
+}`
+
+const LIGHT = `#version 300 es
+precision highp float; in vec2 uv; out vec4 o;
+uniform sampler2D dye, lit, folds; uniform vec4 cam, res, box, k, shock; uniform vec2 grid;
+${NOISE}
 float dust(vec2 p, float dens){ vec2 i=floor(p), f=fract(p)-.5; float r=hash(i); if(r>dens) return 0.; vec2 c=(vec2(hash(i+3.1),hash(i+7.7))-.5)*.7; float d=length(f-c); return smoothstep(.1,0.,d)*(.65+.35*sin(k.y*(.4+r*9.)+r*600.))*(.25+.75*hash(i+1.7)); }
 /** Noise that runs along the radius and closes on itself around the circle. */
 float spoke(vec2 dir, float k, float z){ return noise(dir * k + 50. + z * vec2(.8, -.6)); }
@@ -59,15 +79,11 @@ void main(){
   vec2 w = (pix - res.zw) / cam.z + cam.xy;
   float age = k.x, t = k.y, r = length(w);
   vec2 dir = w / max(r, .001);
-  vec2 warp = vec2(noise(w * .9 + t * .02), noise(w * .9 + 31. - t * .017)) - .5;
-  vec2 g = (w + warp * .55 - box.xy) / (box.zw - box.xy);
-  vec2 edge = smoothstep(vec2(0.), vec2(.09), g) * smoothstep(vec2(0.), vec2(.09), 1. - g);
-  float in_ = edge.x * edge.y;
-  vec4 d = texture(dye, clamp(g, 0., 1.)) * in_;
-  float T = dot(d, vec4(1.));
   // Fine folds, stretched by whatever the gas is doing here.
-  float f = fbm(w * 1.25 + warp * 1.6 + vec2(d.x - d.y, d.z - d.w) * .22 + t * .008);
-  float lane = fbm(w * .52 + 9. + warp * 1.2 - t * .005 + T * .05);
+  vec4 fold = texture(folds, uv);
+  float f = fold.x, lane = fold.y;
+  vec2 warp = fold.zw;
+  ${EDGE}
   // Close to the explosion everything still streams away from the centre.
   float young = smoothstep(.34, 0., age);
   if (young > 0.) {
@@ -121,7 +137,7 @@ interface Tex { tex: WebGLTexture; fb: WebGLFramebuffer | null; w: number; h: nu
 
 export class GasPaint {
   private gl: WebGL2RenderingContext
-  private progs: Record<'carry' | 'drop' | 'light', WebGLProgram>
+  private progs: Record<'carry' | 'drop' | 'folds' | 'light', WebGLProgram>
   private at = new Map<string, WebGLUniformLocation | null>()
   private quad: WebGLVertexArrayObject
   private quadBuf: WebGLBuffer
@@ -131,6 +147,7 @@ export class GasPaint {
   private dye: Tex[] = []
   private vel: Tex | null = null
   private lit: Tex | null = null
+  private folds: Tex | null = null
   private field = new Float32Array(0)
   /** RGB light on the gas, on the simulation's grid. */
   light = new Float32Array(0)
@@ -138,7 +155,7 @@ export class GasPaint {
 
   constructor(private g: Gfx, n: number) {
     const gl = (this.gl = g.gl)
-    this.progs = { carry: this.link(QUAD, CARRY, 'q'), drop: this.link(DROP_VS, DROP, 'a'), light: this.link(QUAD, LIGHT, 'q') }
+    this.progs = { carry: this.link(QUAD, CARRY, 'q'), drop: this.link(DROP_VS, DROP, 'a'), folds: this.link(QUAD, FOLDS, 'q'), light: this.link(QUAD, LIGHT, 'q') }
     this.quad = gl.createVertexArray()!
     this.quadBuf = gl.createBuffer()!
     gl.bindVertexArray(this.quad)
@@ -173,7 +190,7 @@ export class GasPaint {
     return p
   }
 
-  private use(name: 'carry' | 'drop' | 'light', values: Record<string, readonly number[]>, samplers: string[] = []) {
+  private use(name: 'carry' | 'drop' | 'folds' | 'light', values: Record<string, readonly number[]>, samplers: string[] = []) {
     const gl = this.gl
     const p = this.progs[name]
     gl.useProgram(p)
@@ -256,8 +273,6 @@ export class GasPaint {
   paint(sim: GasSim, o: { dt: number; glow: number; hole: number; shock: readonly number[]; keep: number; extra: readonly number[] }) {
     const { gl, g } = this
     g.flush()
-    const back = gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null
-    const view = gl.getParameter(gl.VIEWPORT) as Int32Array
     const { box, gw, gh } = sim
     const bw = box.x1 - box.x0
     const bh = box.y1 - box.y0
@@ -319,25 +334,34 @@ export class GasPaint {
       this.was = { ...box }
     }
 
-    gl.bindFramebuffer(gl.FRAMEBUFFER, back)
-    gl.viewport(view[0], view[1], view[2], view[3])
-    gl.enable(gl.BLEND)
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+    const see = { cam: [g.cam.x, g.cam.y, g.cam.s, 0], res: [g.w, g.h, g.mid.x, g.mid.y], box: b4(this.was ?? box), k: [sim.p, sim.t % 3600, o.glow, o.hole] }
+    const [fw, fh] = [Math.ceil(g.w / 2), Math.ceil(g.h / 2)]
+    if (this.folds?.w !== fw || this.folds.h !== fh) {
+      this.drop(this.folds)
+      this.folds = this.texture(fw, fh, true)
+    }
+    gl.disable(gl.BLEND)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.folds.fb)
+    gl.viewport(0, 0, fw, fh)
     gl.bindVertexArray(this.quad)
-    this.use('light', {
-      cam: [g.cam.x, g.cam.y, g.cam.s, 0], res: [g.w, g.h, g.mid.x, g.mid.y], box: b4(this.was ?? box),
-      k: [sim.p, sim.t % 3600, o.glow, o.hole], shock: o.shock, grid: [gw, gh],
-    }, ['dye', 'lit'])
-    this.bind(this.dye[0].tex, this.lit.tex)
+    this.use('folds', see, ['dye'])
+    this.bind(this.dye[0].tex)
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+
+    g.open()
+    gl.bindVertexArray(this.quad)
+    this.use('light', { ...see, shock: o.shock, grid: [gw, gh] }, ['dye', 'lit', 'folds'])
+    this.bind(this.dye[0].tex, this.lit.tex, this.folds.tex)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
   }
 
-  private bind(a: WebGLTexture, b: WebGLTexture) {
+  private bind(...list: WebGLTexture[]) {
     const gl = this.gl
-    gl.activeTexture(gl.TEXTURE1)
-    gl.bindTexture(gl.TEXTURE_2D, b)
+    list.forEach((t, i) => {
+      gl.activeTexture(gl.TEXTURE0 + i)
+      gl.bindTexture(gl.TEXTURE_2D, t)
+    })
     gl.activeTexture(gl.TEXTURE0)
-    gl.bindTexture(gl.TEXTURE_2D, a)
   }
 
   /** Forget the picture, for a new beginning. */
@@ -352,6 +376,7 @@ export class GasPaint {
     this.wipe()
     this.drop(this.vel)
     this.drop(this.lit)
+    this.drop(this.folds)
     for (const p of Object.values(this.progs)) gl.deleteProgram(p)
     gl.deleteVertexArray(this.quad)
     gl.deleteVertexArray(this.dots)

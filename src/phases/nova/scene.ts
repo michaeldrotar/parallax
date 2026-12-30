@@ -1,6 +1,6 @@
 import type { Gfx } from '../../gfx/gfx'
 import type { Pointer, Scene, SceneFactory } from '../../scenes/scene'
-import { clamp, ease, mix, Particles, scale, SPACE, TAU } from '../../scenes/fx'
+import { clamp, CLOUDS, ease, mix, Particles, scale, SPACE, TAU } from '../../scenes/fx'
 import { BLOOM, ELEMENTS, flying, type NovaState, type RGB } from './engine'
 import { GasPaint } from './gas'
 import { GasSim, MIXED, SHARE, type NewStar } from './sim'
@@ -298,7 +298,7 @@ export const novaScene: SceneFactory = (ctx) => {
   const collapse = (g: Gfx) => {
     const k = clamp(opening / FALL)
     const fall = k ** 3
-    g.shade(SPACE, [[0.3, 0.1, 0.2, 0.5 * (1 - fall)], [1]])
+    g.shade(SPACE, [[0.3, 0.1, 0.2, 0.5 * (1 - fall)], [1]], [CLOUDS])
     const R = Math.min(half.w, half.h) * 0.62 * (1 - fall) * (1 + 0.012 * Math.sin(opening * (5 + 12 * k)) * (ctx.calm ? 0 : 1)) + 0.05
     const heat = clamp((k - 0.45) / 0.5)
     if (opening < FALL) g.shade(GIANT, [[R, heat, 0.75 + 1.5 * k ** 5, 0]])

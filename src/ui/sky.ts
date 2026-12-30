@@ -4,7 +4,7 @@ import { EMBLEMS, type Emblem } from '../data/emblems'
 import { TWINS } from '../data/twins'
 import type { Gfx, RGB } from '../gfx/gfx'
 import type { Pointer } from '../scenes/scene'
-import { clamp, ease, mix, near, Particles, scale, SPACE, starColor, TAU } from '../scenes/fx'
+import { clamp, ease, mix, near, Particles, scale, CLOUDS, SPACE, starColor, TAU } from '../scenes/fx'
 import { strokes } from './outline'
 
 const GOLD: RGB = [1, 0.8, 0.45]
@@ -348,7 +348,7 @@ export class SkyMap {
     const mid = this.mid
     g.look(this.x * 0.25, this.y * 0.25, this.z, mid.x, mid.y)
     const shown = clamp((game.starCount + s.phase * 4) / 60, 0.05, 1)
-    g.shade(SPACE, [[0.13, 0.16, 0.42, 0.75 * shown], [0.25 + shown]])
+    g.shade(SPACE, [[0.13, 0.16, 0.42, 0.75 * shown], [0.25 + shown]], [CLOUDS])
     g.look(this.x, this.y, this.z, mid.x, mid.y)
     g.bloom = 0.65
     const px = 1 / this.z

@@ -160,9 +160,11 @@ function surface(g: Gfx, x: number, y: number, r: number, size: number, c: RGB, 
  * further in; two samples half a cycle apart hide the winding.
  * uP[0]: time, age of the phase 0..1, core radius, pulse. uP[1]: strain, heat, falling, motion.
  */
-export const DISC = `
+const HEAD = `
 mat2 rot(float a){ float c=cos(a), s=sin(a); return mat2(c,s,-s,c); }
-float cloud(vec2 p, float r, float k){
+`
+/** The gas of the disc, to be drawn soft. `a`: how much it hides what is behind. */
+export const GAS = HEAD + `float cloud(vec2 p, float r, float k){
   float w = 1.5 / pow(r + .3, 1.3);
   vec2 q = rot((k - .5) * w + 1.9*log(r + .12)) * p;
   float n = fbm(q*2.6 + 7.);
@@ -191,11 +193,18 @@ void main(){
   // Dark lanes and a warm inner haze.
   float lane = smoothstep(.52, .40, abs(fract(1.4*log(r+.1)*1. + atan(p.y,p.x)/6.2832*2. - T*.012 + n*.8) - .5)*2.);
   col *= 1. - .45*lane*smoothstep(.5, 1., r);
+  o = vec4(col, lum*wide);
+}`
+export const DISC = HEAD + `
+void main(){
+  float T = uP[0].x, age = uP[0].y, R = uP[0].z, pulse = uP[0].w;
+  vec2 w = world(); float d = length(w), r = d / 100.;
+  vec4 gas = soft(0); vec3 col = gas.rgb;
   col += vec3(.75, .13, .03) * exp(-max(d - R, 0.) / (9. + 16.*age + 14.*pulse)) * (.10 + .35*age + .8*pulse);
   col += mix(vec3(.25,.12,.3), vec3(1.,.3,.08), age) * exp(-pow((r - 1.0)/.012, 2.)) * .05;
   // Far stars, hidden by the disc.
   vec2 s = vec2(uv.x*uRes.x, (1.-uv.y)*uRes.y);
-  col += vec3(.75,.85,1.) * .5 * (dust(s/26., .10) + .8*dust(s/15. + 40., .05)) * clamp(1.25 - 3.*lum*wide, .06, 1.) * smoothstep(.9, 1.5, r);
+  col += vec3(.75,.85,1.) * .5 * (dust(s/26., .10) + .8*dust(s/15. + 40., .05)) * clamp(1.25 - 3.*gas.a, .06, 1.) * smoothstep(.9, 1.5, r);
   // The core: dark crust over fire, less crust as it ages.
   float e = d / R;
   if (e < 1.12) {
