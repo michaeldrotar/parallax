@@ -63,17 +63,19 @@ export class Sound {
       this.tune = c.createGain()
       this.tune.connect(this.out)
       const rev = c.createConvolver()
+      // It dies away over 3.2 s, but nobody can hear the end of that, and every second of it costs as much as the first.
       const len = c.sampleRate * 3.2
-      const buf = c.createBuffer(2, len, c.sampleRate)
+      const buf = c.createBuffer(2, c.sampleRate * 2.6, c.sampleRate)
       for (let ch = 0; ch < 2; ch++) {
         const d = buf.getChannelData(ch)
-        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3.2
+        for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3.2
       }
       rev.buffer = buf
       this.hiss = buf
       this.waves = { bass: chord(c, 2, 0.25), pluck: chord(c, 3, 0.18) }
       this.wet = c.createGain()
-      this.wet.gain.value = 0.5
+      // The browser levels an echo by its length, so this keeps it as loud as the whole.
+      this.wet.gain.value = 0.5 * Math.sqrt(len / buf.length)
       this.fx.connect(this.wet).connect(rev).connect(this.out)
       this.tune.connect(this.wet)
       this.volume(this.level, this.music)
