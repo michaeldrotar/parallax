@@ -1,12 +1,12 @@
 import type { ComponentChildren } from 'preact'
 import { useState } from 'preact/hooks'
+import { fullRate, limitBehind } from '../core/device'
 import { clear, decode, encode, store } from '../core/save'
 import { loud, muteOne, setLevel, type Channel } from '../audio/mute'
 import { app, hear, redraw } from './app'
 import * as I from './icons'
 import { toggleMute } from './keys'
 import { Button, Dialog, Slider } from './kit'
-import { fullRate, setFullRate } from './pace'
 
 export function Settings() {
   const s = app.game.own
@@ -56,7 +56,8 @@ export function Settings() {
             <option value="1">Sharp</option><option value="0.7">Balanced</option><option value="0.45">Fast</option>
           </select>
         </label>
-        {check(fullRate(), () => setFullRate(!fullRate()), 'Full frame rate', 'Smoother on screens faster than 60 Hz. Uses more battery.')}
+        {check(fullRate(), () => fullRate(!fullRate()), 'Full frame rate', 'Smoother on screens faster than 60 Hz. Uses more battery.')}
+        {check(limitBehind(), () => limitBehind(!limitBehind()), 'Limit frame rate in background', 'Draws 30 frames a second while you use another window. Saves battery.')}
         <div class="sec">
           <h3>Your save</h3>
           <p class="note">This browser saves your game. Copy your code to make a backup or move to another device.</p>

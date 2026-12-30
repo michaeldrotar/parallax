@@ -1,0 +1,22 @@
+/** A choice kept on this device and apart from the save. Call it to read it, or with a new value to change it. */
+function kept(name: string) {
+  const key = `parallax.${name}`
+  let on = false
+  try {
+    on = localStorage.getItem(key) === '1'
+  } catch { /* Without storage it is off each time. */ }
+  return (to = on) => {
+    if (to === on) return on
+    on = to
+    try {
+      if (on) localStorage.setItem(key, '1')
+      else localStorage.removeItem(key)
+    } catch { /* It still counts until the page is closed. */ }
+    return on
+  }
+}
+
+/** Draw every frame that the screen can show. */
+export const fullRate = kept('full-rate')
+/** Draw fewer while another window has the focus. */
+export const limitBehind = kept('limit-behind')
