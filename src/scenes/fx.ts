@@ -58,11 +58,14 @@ export class Trail {
   constructor(private n = 22) {}
   push(x: number, y: number, dt: number) {
     this.due += dt
-    // In between, the newest point keeps up. Frames are never exactly on time.
-    if (this.due < SPACING - 0.002) return void (this.pts[this.pts.length - 1] = { x, y })
-    this.due = Math.max(0, Math.min(this.due - SPACING, SPACING / 2))
-    this.pts.push({ x, y })
-    if (this.pts.length > this.n) this.pts.shift()
+    // Frames are never exactly on time.
+    const n = Math.floor((this.due + 0.002) / SPACING)
+    // In between, the newest point keeps up.
+    if (!n) return void (this.pts[this.pts.length - 1] = { x, y })
+    this.due = Math.max(0, Math.min(this.due - n * SPACING, SPACING / 2))
+    const from = this.pts.at(-1) ?? { x, y }
+    for (let i = 1; i <= n; i++) this.pts.push({ x: from.x + ((x - from.x) * i) / n, y: from.y + ((y - from.y) * i) / n })
+    this.pts.splice(0, this.pts.length - this.n)
   }
   draw(g: Gfx, r: number, c: RGB, a = 0.5) {
     for (let i = 1; i < this.pts.length; i++) {
