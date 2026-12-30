@@ -1,3 +1,4 @@
+import { openSound, type Sound as Gate } from 'stubworks/sound'
 import { soundBehind } from '../core/device'
 import { Composer, MOODS, type Bar, type Tone } from './compose'
 
@@ -19,7 +20,8 @@ export interface NoteOpts { vol?: number; dur?: number; type?: OscillatorType; p
 
 export class Sound {
   private ctx: AudioContext | null = null
-  private out!: GainNode
+  /** When the game may be heard. */
+  private gate?: Gate
   private fx!: GainNode
   private tune!: GainNode
   private wet!: GainNode
@@ -36,32 +38,23 @@ export class Sound {
   /** How lively the scene is, 0 to 1. The music follows. */
   heat = 0.4
   private last = new Map<string, number>()
-  /** The player is elsewhere, and should hear nothing. */
-  private away = false
-  /** When it was last told to go on, which takes it a moment. */
-  private woken = -Infinity
   level = 0.7
   music = 0.5
 
   /** The browser is still waiting for a click or a key before it lets anything be heard. */
   get blocked() {
-    return performance.now() - this.woken > 300 && this.ctx?.state === 'suspended' && !this.away && this.level + this.music > 0
+    return !!this.gate?.blocked
   }
 
-  /** Browsers may only allow sound after a gesture. Safe to call at any time. */
-  unlock() {
-    // Not every browser says so when the player comes back.
-    if (this.away && !document.hidden && document.hasFocus()) this.attend(true)
-    if (this.ctx) return void (this.ctx.state === 'suspended' && !this.away && this.level + this.music > 0 && this.ctx.resume())
+  /** Call it once, when the volumes are known. Without it the game is silent. */
+  start() {
     try {
       const c = (this.ctx = new AudioContext())
-      this.out = c.createGain()
-      const limit = c.createDynamicsCompressor()
-      this.out.connect(limit).connect(c.destination)
+      const out = c.createDynamicsCompressor()
       this.fx = c.createGain()
-      this.fx.connect(this.out)
+      this.fx.connect(out)
       this.tune = c.createGain()
-      this.tune.connect(this.out)
+      this.tune.connect(out)
       const rev = c.createConvolver()
       // It dies away over 3.2 s, but nobody can hear the end of that, and every second of it costs as much as the first.
       const len = c.sampleRate * 3.2
@@ -76,38 +69,30 @@ export class Sound {
       this.wet = c.createGain()
       // The browser levels an echo by its length, so this keeps it as loud as the whole.
       this.wet.gain.value = 0.5 * Math.sqrt(len / buf.length)
-      this.fx.connect(this.wet).connect(rev).connect(this.out)
+      this.fx.connect(this.wet).connect(rev).connect(out)
       this.tune.connect(this.wet)
       this.volume(this.level, this.music)
       this.play(this.phase)
+      this.gate = openSound(c, {
+        audible: () => this.level + this.music > 0,
+        // Out of sight nothing happens, so that only the music could go on.
+        background: () => soundBehind() && (!document.hidden || this.music > 0),
+      })
+      out.connect(this.gate.out).connect(c.destination)
       setInterval(() => this.write(), 100)
-      if (this.away) c.suspend()
+      // Out of sight, the next chance may be a second away.
+      document.addEventListener('visibilitychange', () => this.write())
     } catch {
       this.ctx = null
     }
   }
   volume(level: number, music: number) {
-    const silent = this.level + this.music <= 0
     this.level = level
     this.music = music
     if (!this.ctx) return
-    // Gone within 20 ms, without a click, and back within 0.15 s. When nothing is to be heard, neither is the echo.
-    for (const [{ gain }, to] of [[this.fx, level * 0.5], [this.tune, music * 0.85], [this.out, level + music > 0 ? 1 : 0]] as const) gain.setTargetAtTime(to, this.ctx.currentTime, to ? 0.04 : 0.003)
-    // Once the echo has died away unheard, silence need not be worked out.
-    if (level + music > 0) silent && !this.away && this.wake()
-    else setTimeout(() => this.level + this.music > 0 || this.ctx?.suspend(), 2000)
-  }
-  /** Whether the player is here or in another window. Out of sight nothing happens, so that only the music could go on. */
-  attend(here: boolean) {
-    this.away = document.hidden ? !soundBehind() || this.music <= 0 : !here && !soundBehind()
-    if (this.away) this.ctx?.suspend()
-    else if (this.level + this.music > 0) this.wake()
-    // The next chance may be a second away.
-    if (this.ctx) this.write()
-  }
-  private wake() {
-    this.woken = performance.now()
-    this.ctx?.resume()
+    // Gone within 20 ms, without a click, and back within 0.15 s.
+    for (const [{ gain }, to] of [[this.fx, level * 0.5], [this.tune, music * 0.85]] as const) gain.setTargetAtTime(to, this.ctx.currentTime, to ? 0.04 : 0.003)
+    this.gate?.follow()
   }
 
   /** Change to a phase's music, from the next bar. */

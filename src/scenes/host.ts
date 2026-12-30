@@ -214,7 +214,6 @@ export class Host {
       target.pointer({ type, x: w.x, y: w.y, sx: e.clientX, sy: e.clientY, held: e.pointerType !== 'mouse' || (e.buttons & 3) > 0, touch: e.pointerType !== 'mouse', alt: e.shiftKey || (e.buttons & 2) > 0 || (!!f && [...this.fingers.keys()][0] !== e.pointerId) })
     }
     el.addEventListener('pointerdown', (e) => {
-      this.sound.unlock()
       try { el.setPointerCapture(e.pointerId) } catch {}
       this.fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
       send(e, 'down')
@@ -246,7 +245,6 @@ export class Host {
     // Every scene hears WASD as arrows.
     code = { KeyW: 'ArrowUp', KeyA: 'ArrowLeft', KeyS: 'ArrowDown', KeyD: 'ArrowRight' }[code] ?? code
     if (!this.overlay) this.idle = 0
-    this.sound.unlock()
     // Always let go of a key, even with the sky open over the scene.
     return (!down || (!this.overlay && !this.racing)) && !!this.scene?.key?.(code, down)
   }

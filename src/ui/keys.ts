@@ -1,3 +1,4 @@
+import { sharedKey } from 'stubworks/keys'
 import { muteAll } from '../audio/mute'
 import { PANELS } from '../phases'
 import { app, hear, redraw, show, toggleSky } from './app'
@@ -10,12 +11,11 @@ const awake = () => app.game.free || app.game.s.phase > 1 || (app.game.s.count.h
 /** Silence everything, or bring it back. */
 export function toggleMute() {
   muteAll(app.game.own.settings)
-  app.sound.unlock()
   hear()
   redraw()
 }
 
-/** One key for every place in the interface. The help lists them. */
+/** One key for every place in the interface. The help lists them, with the ones that every game shares. */
 export const HOTKEYS: { code: string; key: string; name: string; on: () => boolean; go: () => void }[] = [
   { code: 'KeyE', key: 'E', name: 'Star map', on: () => app.game.conOpen('Lyr') || app.game.s.phase > 1, go: toggleSky },
   { code: 'KeyR', key: 'R', name: 'Panel', on: () => !!PANELS[app.game.s.phase], go: () => { show('panel'); begin() } },
@@ -24,7 +24,6 @@ export const HOTKEYS: { code: string; key: string; name: string; on: () => boole
   { code: 'KeyN', key: 'N', name: 'Dream', on: () => app.game.s.cycle > 1, go: () => show('dream') },
   { code: 'KeyJ', key: 'J', name: 'Journal', on: awake, go: () => { show('journal'); begin() } },
   { code: 'KeyH', key: 'H', name: 'Help', on: awake, go: () => show('guide') },
-  { code: 'KeyM', key: 'M', name: 'Mute', on: () => true, go: toggleMute },
 ]
 
 /** Every control that keys can reach. Tabs and the way out have keys of their own. */
@@ -97,13 +96,13 @@ function step(root: Element, [dx, dy]: [number, number]) {
 
 /** Returns true if the key was used. */
 export function press(e: KeyboardEvent): boolean {
+  const key = sharedKey(e)
+  if (key === 'mute') return toggleMute(), true
   const el = e.target as HTMLElement
   const typing = el instanceof HTMLTextAreaElement
   const modal = document.querySelector('.modal')
   const focused = el !== document.body && el.matches?.(':focus-visible')
-  if (e.code === 'Escape') {
-    // Held down, it must not go on to open what it has just closed.
-    if (e.repeat) return true
+  if (key === 'menu') {
     if (typing) return el.blur(), true
     if (app.away) return (app.away = null), redraw(), true
     if (modal) return show(null), true
@@ -117,6 +116,8 @@ export function press(e: KeyboardEvent): boolean {
     begin()
     return true
   }
+  // Held down, it must not go on to open what it has just closed.
+  if (e.code === 'Escape') return true
   // Tab goes from tab to tab, the way shoulder buttons would, and does nothing where there are none.
   if (e.code === 'Tab') {
     if (typing) el.blur()
@@ -126,7 +127,7 @@ export function press(e: KeyboardEvent): boolean {
   }
   if (typing) return false
   const hot = HOTKEYS.find((h) => h.code === e.code)
-  if (hot && (hot.key === 'M' || !app.hush) && hot.on() && (!app.away || 'TM'.includes(hot.key))) {
+  if (hot && !app.hush && hot.on() && (!app.away || hot.key === 'T')) {
     if (!e.repeat) hot.go()
     return true
   }

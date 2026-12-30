@@ -4,7 +4,7 @@ import { soundBehind } from '../src/core/device'
 
 /** Stands in for the browser's audio: it keeps time and knows whether it runs. */
 class Audio {
-  state = 'running'
+  state = 'suspended'
   currentTime = 0
   sampleRate = 100
   starts: number[] = []
@@ -12,21 +12,29 @@ class Audio {
     const node: any = () => new Proxy({ connect: (to: unknown) => to, start: (t: number) => this.starts.push(t) }, { get: (o: any, k: string) => (o[k] ??= /^(gain|pan|frequency|detune)$/.test(k) ? node() : () => {}), set: () => true })
     return new Proxy(this, { get: (o: any, k: string) => (k in o ? o[k] : k === 'createBuffer' ? () => ({ getChannelData: () => [] }) : k.startsWith('create') ? node : undefined) })
   }
-  suspend() { this.state = 'suspended' }
-  resume() { this.state = 'running' }
+  async suspend() { this.state = 'suspended' }
+  async resume() { this.state = 'running' }
 }
 let audio: Audio
-let page: { hidden: boolean; hasFocus: () => boolean }
+let page: { hidden: boolean; focused: boolean }
 const game = (level = 0.7, music = 0.5) => {
   const s = new Sound()
   s.volume(level, music)
-  s.attend(true)
-  s.unlock()
+  s.start()
   return s
+}
+/** The player goes to another window, or to another tab, and time enough passes for the sound to rest. */
+const go = (where: 'here' | 'window' | 'tab') => {
+  page = { hidden: where === 'tab', focused: where === 'here' }
+  window.dispatchEvent(new Event(page.focused ? 'focus' : 'blur'))
+  document.dispatchEvent(new Event('visibilitychange'))
+  vi.advanceTimersByTime(200)
 }
 beforeEach(() => {
   vi.useFakeTimers()
-  vi.stubGlobal('document', (page = { hidden: false, hasFocus: () => true }))
+  page = { hidden: false, focused: true }
+  vi.stubGlobal('window', new EventTarget())
+  vi.stubGlobal('document', Object.defineProperties(new EventTarget(), { hidden: { get: () => page.hidden }, hasFocus: { value: () => page.focused } }))
   vi.stubGlobal('AudioContext', class { constructor() { return (audio = new Audio()) } })
 })
 afterEach(() => {
@@ -36,40 +44,28 @@ afterEach(() => {
 })
 
 it('is heard behind another window only if the player asks for it', () => {
-  const s = game()
-  s.attend(false)
+  game()
+  go('window')
   expect(audio.state).toBe('suspended')
-  s.attend(true)
+  go('here')
   expect(audio.state).toBe('running')
   soundBehind(true)
-  s.attend(false)
-  expect(audio.state).toBe('running')
-})
-
-it('is heard again at the next click if the browser never said that the player came back', () => {
-  const s = game()
-  s.attend(false)
-  page.hasFocus = () => false
-  s.unlock()
-  expect(audio.state).toBe('suspended')
-  page.hasFocus = () => true
-  s.unlock()
+  go('window')
   expect(audio.state).toBe('running')
 })
 
 it('stays silent there while everything is muted', () => {
   soundBehind(true)
-  const s = game(0, 0)
-  vi.advanceTimersByTime(3000)
-  s.attend(false)
+  const s = game()
+  s.volume(0, 0)
+  go('window')
   expect(audio.state).toBe('suspended')
 })
 
 it('plays on out of sight without a gap, however seldom the browser lets it write', () => {
   soundBehind(true)
-  const s = game()
-  page.hidden = true
-  s.attend(false)
+  game()
+  go('tab')
   for (; audio.currentTime < 120; audio.currentTime++) vi.advanceTimersByTime(1000)
   // The first phase holds a chord through every bar of 4.8 seconds.
   const starts = audio.starts.sort((a, b) => a - b)
@@ -79,8 +75,7 @@ it('plays on out of sight without a gap, however seldom the browser lets it writ
 
 it('rests out of sight when there is no music', () => {
   soundBehind(true)
-  const s = game(0.7, 0)
-  page.hidden = true
-  s.attend(false)
+  game(0.7, 0)
+  go('tab')
   expect(audio.state).toBe('suspended')
 })
