@@ -49,7 +49,7 @@ export function useLive(hz = 5) {
   useEffect(() => {
     const f = () => force(0)
     subs.add(f)
-    const t = hz ? setInterval(f, 1000 / hz) : 0
+    const t = hz ? setInterval(() => document.hidden || f(), 1000 / hz) : 0
     return () => {
       subs.delete(f)
       clearInterval(t)
