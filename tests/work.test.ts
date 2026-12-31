@@ -25,7 +25,7 @@ beforeEach(() => {
   vi.stubGlobal('innerHeight', H)
   vi.stubGlobal('devicePixelRatio', 2)
   vi.stubGlobal('matchMedia', () => ({ matches: false }))
-  vi.stubGlobal('document', { fonts: new EventTarget() })
+  vi.stubGlobal('document', Object.assign(new EventTarget(), { fonts: new EventTarget() }))
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -108,6 +108,6 @@ it('holds no more than it needs, and lets go of what a phase leaves behind', () 
   const sizes = tour()
   const round = () => Array.from({ length: 10 }, () => sizes.next().value as number)
   const [first, second] = [round(), round()]
-  expect(Math.max(...first, ...second)).toBeLessThan(160)
+  expect(Math.max(...first, ...second)).toBeLessThan(110)
   expect(second.at(-1)).toBe(first.at(-1))
 })
