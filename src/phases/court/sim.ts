@@ -33,7 +33,7 @@ export interface Paddle {
   field: number
 }
 
-export type CourtEvent =
+type CourtEvent =
   | { type: 'hit'; mine: boolean; u: number; v: number; e: number; still: boolean; rally: number; ball: Ball }
   | { type: 'miss'; u: number; v: number; last: boolean }
   | { type: 'score'; u: number; v: number; e: number }
@@ -101,7 +101,7 @@ export class CourtSim {
     const g = this.g
     if (this.phase === 1) return 0.34 + 0.025 * Math.min(10, g.s.count.hits ?? 0)
     if (this.phase >= 4) return 0.95
-    return 0.6 * g.stat('ballSpeed') * (1 + Math.min(0.35, this.rally * 0.012))
+    return 0.6 * (1 + Math.min(0.35, this.rally * 0.012))
   }
 
   private serve() {

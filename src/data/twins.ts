@@ -5,7 +5,7 @@
  * Keyed by star, as in `Lyr.2`. Places are measured from that star, in units of
  * the map, and are wider than the real gaps so that they can be seen.
  */
-export interface Twin {
+interface Twin {
   x: number
   y: number
   mag: number

@@ -25,7 +25,6 @@ import type { PhaseId } from '../src/core/types'
 import { CourtBot, CourtSim } from '../src/phases/court/sim'
 
 const MIN = 60
-const HOUR = 3600
 const DAY = 86400
 /** When each phase ends, in real time from the start of the life. The first three leave a person time to look at the sky. */
 const FIRST: Record<number, number> = { 1: 2.5 * MIN, 2: 8 * MIN, 3: 18 * MIN, 4: 3 * DAY, 5: 21 * DAY, 6: 90 * DAY, 7: 180 * DAY, 8: 270 * DAY, 9: 291 * DAY, 10: 365 * DAY }

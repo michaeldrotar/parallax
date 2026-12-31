@@ -8,7 +8,7 @@ export type Effect =
   /** Something else in each phase. `resolve` says what. */
   | { shift: ShiftName }
 
-export interface StarFx {
+interface StarFx {
   ranks: number
   /** One entry for a star, several for a power that offers a choice. */
   options: Effect[][]
@@ -57,7 +57,7 @@ export const whole = (e: { op: '*' | '+'; v: number }) => e.op === '+' && e.v >=
 export function describe(e: Effect, rank = 1, power = 1): string {
   if ('flag' in e) return FLAGS[e.flag]
   if ('shift' in e) return describe(resolve([e], 0)[0], rank, power)
-  const d = STATS[e.stat] as { label: string; u?: string; less?: boolean }
+  const d = STATS[e.stat] as { label: string; u?: string }
   const n = rank * (whole(e) ? 1 : power)
   if (e.per === 'fresh' || e.per === 'grown') return `${d.label} up to +${Math.round((e.v - 1) * 100 * n)}%, ${DRIVERS[e.per]}`
   if (e.op === '+') return `${d.label} +${d.u === '%' ? pct(e.v * n) : trimmed(e.v * n)}${e.per ? ' ' + DRIVERS[e.per] : ''}`

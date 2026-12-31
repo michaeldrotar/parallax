@@ -5,8 +5,8 @@ import type { Pointer, SceneFactory } from '../../scenes/scene'
 import { BEATS, play, slots, type LoopState } from '../loop/engine'
 import { CourtSim, FACE, W, type Ball, type MoteKind } from './sim'
 
-export const YOU: RGB = [0.42, 0.66, 1]
-export const OTHER: RGB = [1, 0.7, 0.32]
+const YOU: RGB = [0.42, 0.66, 1]
+const OTHER: RGB = [1, 0.7, 0.32]
 const WHITE: RGB = [1, 1, 1]
 const MOTE: Record<MoteKind, RGB> = { quicken: [0.3, 1, 0.75], split: [0.7, 0.45, 1], charge: [1, 0.62, 0.15], lantern: [1, 0.9, 0.6], prism: [1, 0.45, 0.9] }
 

@@ -40,7 +40,7 @@ export interface HoleState {
 
 /** The farthest orbit, and the ring where light itself goes round. */
 export const FAR = 4
-export const RING = 1.5
+const RING = 1.5
 /** Seconds for the tide to wear an orbit down, or for it to recover. */
 const WEAR = 2400
 /** Seconds for the disc to fill, and for a flare to burn. */
@@ -57,7 +57,7 @@ const UNIT = 2e7
 export const partCost = (l: HoleState, p: Part) => UNIT * FIRST[p] * GROW[p] ** l.level[p]
 
 /** Everything the stars and the hole itself decide, read once. */
-export interface Env { dilation: number; reach: number; tide: number; spin: number; extra: Record<Exclude<Part, 'tether'>, number> }
+interface Env { dilation: number; reach: number; tide: number; spin: number; extra: Record<Exclude<Part, 'tether'>, number> }
 export const env = (g: Game): Env => ({
   dilation: own(g, 'h.dilation'),
   reach: reach(g),

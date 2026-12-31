@@ -39,7 +39,7 @@ const PATTERNS: Pattern[] = [
 ]
 
 export interface Phrase { left: number; missed: boolean; sec: number; weight: number; root: number; size: number }
-export interface Loose { t: number; a: number; gold: boolean; step: number; phrase: Phrase; ball: Ball | null }
+interface Loose { t: number; a: number; gold: boolean; step: number; phrase: Phrase; ball: Ball | null }
 export interface Ball {
   x: number; y: number
   x0: number; y0: number; x1: number; y1: number
@@ -56,7 +56,7 @@ export interface Ball {
 }
 interface Task { t: number; a: number; dodge: boolean }
 export interface Pad { a: number; todo: Task[]; hit: number }
-export type SwarmEvent =
+type SwarmEvent =
   | { type: 'bounce'; a: number; x: number; y: number; pad: number }
   | { type: 'chord'; x0: number; y0: number; x1: number; y1: number }
   | { type: 'catch'; a: number; x: number; y: number; gold: boolean; sec: number; clean: number; step: number; root: number; twin: boolean }

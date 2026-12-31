@@ -9,8 +9,8 @@ import { parse, resolve, whole, type Effect } from './effects'
 import { fresh, tallied, type Save } from './save'
 import type { PhaseId } from './types'
 
-export interface SkyStar { x: number; y: number; mag: number; bv: number; name: string }
-export interface SkyCon { name: string; x: number; y: number; r: number; stars: SkyStar[]; edges: [number, number][] }
+interface SkyStar { x: number; y: number; mag: number; bv: number; name: string }
+interface SkyCon { name: string; x: number; y: number; r: number; stars: SkyStar[]; edges: [number, number][] }
 export const SKY = sky as unknown as Record<string, SkyCon>
 export const CON: Record<string, ConDef> = Object.fromEntries(CONSTELLATIONS.map((c) => [c.id, c]))
 export interface Prices { cost: Record<string, number[]>; gate: Record<string, number>; base: Record<string, number>; swallow: number[]; end: Record<string, number> }
@@ -25,7 +25,6 @@ for (const c of CONSTELLATIONS) {
     ADJ[c.id][b].push(a)
   }
 }
-export const neighbours = (con: string, i: number) => ADJ[con][i]
 
 /** Which phase each long-run companion helps, and with what. */
 export const COMPANIONS: Partial<Record<PhaseId, { stat: StatName; per: number; text: string }>> = {
@@ -39,7 +38,7 @@ export const COMPANIONS: Partial<Record<PhaseId, { stat: StatName; per: number; 
 }
 
 /** Rewards from playing are paid as seconds of progress. This many per second is an hour for a day. */
-export const FULL_PLAY = 24
+const FULL_PLAY = 24
 const HOUR = 3600
 const TIDE = 12 * HOUR * 1000
 
@@ -69,7 +68,7 @@ export interface Power {
 }
 
 /** What a power does as it is set now. */
-export const inUse = (x: Power): Effect[] => x.options[x.side] ?? []
+const inUse = (x: Power): Effect[] => x.options[x.side] ?? []
 
 /** How fast an engine runs in free play, so that what settles over hours can be seen to settle. */
 const LIVELY = 240
@@ -140,8 +139,6 @@ export class Game {
     switch (d) {
       case 'stars': return CONSTELLATIONS.reduce((n, c) => (c.phase === s.phase && !c.dream ? n + c.fx.filter((_, i) => s.stars[`${c.id}.${i}`]).length : n), 0)
       case 'cons': return this.finished.filter((id) => CON[id].phase === s.phase && !CON[id].dream).length
-      case 'firsts': return s.firsts.length
-      case 'log': return Math.log10(1 + s.allTime)
       case 'mastery': return Object.keys(s.mastery).reduce((n, k) => n + this.mastery(+k as PhaseId), 0)
       case 'rally': return Math.log2(1 + (s.count.bestRally ?? 0))
       case 'days': return Math.sqrt(s.tau / 86400)

@@ -58,11 +58,11 @@ const PAY = 0.24
 const LIFT = 0.1
 
 /** How strong a kind of beat is: its level and its stars. */
-const force = (g: Game, l: LoopState, b: Beat) => g.stat('l.pow') * (b === 'prism' ? 1 : g.stat(`l.${b}`)) * (1 + (b === 'quick' || b === 'split' ? LIFT : PAY) * (l.level[b] ?? 0))
+const force = (g: Game, l: LoopState, b: Beat) => (b === 'prism' ? 1 : g.stat(`l.${b}`)) * (1 + (b === 'quick' || b === 'split' ? LIFT : PAY) * (l.level[b] ?? 0))
 /** What a Hush multiplies the next beat by. */
 const silence = (g: Game, l: LoopState) => HUSH * (1 + 0.05 * (l.level.hush ?? 0)) * g.stat('l.hush')
 /** How many beats a Quicken lifts. */
-export const quickReach = (g: Game) => Math.floor(g.stat('l.reach'))
+const quickReach = (g: Game) => Math.floor(g.stat('l.reach'))
 export const levelCost = (l: LoopState, b: Beat) => 60 * 1.85 ** (l.level[b] ?? 0)
 
 /** What a loop is worth to the output. It grows slower than its beats, so that no one way to build it runs away from the rest. */
@@ -205,7 +205,7 @@ export const loopEngine: Engine<LoopState> = {
     tidy(g, l)
   },
   output(g, l) {
-    return worth(walk(rules(g, l), l.ring) / 6) * g.stat('l.tempo') * (ballsInPlay(g) / 2)
+    return worth(walk(rules(g, l), l.ring) / 6) * (ballsInPlay(g) / 2)
   },
   bot(g, l) {
     // Level whatever is in use and cheapest, then try to improve one beat.

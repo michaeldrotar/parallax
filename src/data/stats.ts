@@ -1,9 +1,8 @@
-/** Every number the stars can change. `u` marks a unit; `less` means lower is better. */
-export interface StatDef {
+/** Every number the stars can change. `u` marks a unit. */
+interface StatDef {
   label: string
   base: number
-  u?: '%' | 's'
-  less?: boolean
+  u?: '%'
 }
 
 /** How many hits after a serve count as the opening of a rally. */
@@ -25,7 +24,6 @@ export const STATS = {
   size: d('Paddle length'),
   control: d('Control over your shot', 0.1, { u: '%' }),
   hit: d('Energy per hit'),
-  ballSpeed: d('Ball speed'),
   score: d('Energy per point scored'),
   read: d('Ball path preview'),
   lunge: d('Lunge strength'),
@@ -45,8 +43,6 @@ export const STATS = {
 
   'l.slots': d('Beats in the loop', 3),
   'l.reach': d('Beats lifted by a Quicken', 3),
-  'l.pow': d('Beat strength'),
-  'l.tempo': d('Tempo'),
   'l.pulse': d('Pulse strength'),
   'l.quick': d('Quicken strength'),
   'l.split': d('Split strength'),
@@ -72,12 +68,12 @@ export const STATS = {
   'r.back': d('Capacitor strength'),
   'r.echo': d('Resonator strength'),
   'r.across': d('Energy from matching modules on opposite sides', 1, { u: '%' }),
-  'r.cost': d('Flux to strengthen modules', 1, { less: true }),
+  'r.cost': d('Flux to strengthen modules'),
   'r.shield': d('Your shield'),
 
   'a.tier': d('Matter gathered'),
   'a.tiers': d('Kinds of matter', 3),
-  'a.cost': d('Price of matter', 1, { less: true }),
+  'a.cost': d('Price of matter'),
   'a.density': d('Density from collapse'),
   'a.auto': d('Kinds bought automatically', 0),
   'a.core': d('Core heat'),
@@ -86,7 +82,7 @@ export const STATS = {
   'a.pack': d('Effect of Pack tight'),
   'a.step': d('Boost from every ten of a kind'),
   'a.seed': d('Of each kind left after a collapse', 1),
-  'a.settle': d('Time a cloud needs to settle', 1, { less: true }),
+  'a.settle': d('Time a cloud needs to settle'),
   'a.peak': d('Core heat from your largest cloud'),
   'a.drop': d('Orb size'),
 
@@ -96,38 +92,37 @@ export const STATS = {
   'd.cool': d('Cooling'),
   'd.relay': d('Relay strength'),
   'd.lens': d('Lens strength'),
-  'd.shade': d('Shade cast by panels', 1, { less: true }),
+  'd.shade': d('Shade cast by panels'),
   'd.inner': d('Light on the two nearest rings'),
   'd.outer': d('Light beyond the second ring'),
   'd.lone': d('Yield of collectors that touch no other', 1, { u: '%' }),
   'd.crowd': d('Collector yield for each collector beside it', 0, { u: '%' }),
   'd.trio': d('Yield of collectors that touch exactly two others', 1, { u: '%' }),
   'd.foundry': d('Foundry output'),
-  'd.cost': d('Price of panels', 1, { less: true }),
+  'd.cost': d('Price of panels'),
 
   'g.pressure': d('Pressure to share', 6),
   'g.burn': d('Burning speed'),
   'g.yield': d('Energy from fusion'),
-  'g.iron': d('Weight of iron', 1, { less: true }),
+  'g.iron': d('Weight of iron'),
   'g.dredge': d('Metal from dredging'),
   'g.shells': d('Burning shells', 2),
   'g.top': d('Energy from the two outer shells'),
   'g.deep': d('Energy from the deeper shells'),
   'g.focus': d('Burning in the shell with the most pressure'),
-  'g.settle': d('Time the layers need to settle', 1, { less: true }),
+  'g.settle': d('Time the layers need to settle'),
   'g.fresh': d('Output right after a dredge, fading over a day', 1, { u: '%' }),
   'g.ash': d('Output for each tenfold rise in ash', 0, { u: '%' }),
   'g.breath': d('Depth of breath'),
 
   'n.waves': d('Waves at once', 2),
   'n.speed': d('Wave speed'),
-  'n.yield': d('Light from nebulae'),
   'n.nebulae': d('Nebulae in reach', 4),
   'n.brush': d('Width of each stroke'),
   'n.short': d('Growth from short waves'),
   'n.long': d('Growth from very long waves'),
   'n.match': d('Growth from perfect matches'),
-  'n.feed': d('Price of feeding a nebula', 1, { less: true }),
+  'n.feed': d('Price of feeding a nebula'),
   'n.bloom': d('Light for each nebula in bloom', 0, { u: '%' }),
 
   'h.mass': d('Mass from swallowing'),
@@ -210,8 +205,6 @@ export type FlagName = keyof typeof FLAGS
 export const DRIVERS = {
   stars: 'for each star lit in the current phase',
   cons: 'for each constellation finished in the current phase',
-  firsts: 'for each achievement',
-  log: 'for each tenfold rise in lifetime energy',
   mastery: 'for each level of mastery',
   rally: 'for each doubling of your longest rally',
   days: 'for the first day of this life, then less each day',

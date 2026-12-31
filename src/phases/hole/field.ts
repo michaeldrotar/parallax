@@ -24,7 +24,7 @@ export interface Throw { id: number; balls: number; live: number; chain: number;
 
 export type Shape = 'mote' | 'thread' | 'arc' | 'spiral' | 'wheel' | 'paddle' | 'ring' | 'hexagon'
 export interface Light { x: number; y: number; lx: number; ly: number; taken: number; group: Group; near: number }
-export interface Group {
+interface Group {
   shape: Shape
   gold: boolean
   lights: Light[]
@@ -43,7 +43,7 @@ export interface Group {
   left: number
 }
 
-export interface Rules {
+interface Rules {
   pick(l: Light, b: Ball, sec: number): void
   whole(g: Group, b: Ball, sec: number): void
   loop(b: Ball, sec: number): void

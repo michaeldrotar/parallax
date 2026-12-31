@@ -22,7 +22,7 @@ export interface Ember {
   at: number
 }
 
-export type BreathEvent =
+type BreathEvent =
   | { type: 'fuse'; e: Ember; pay: number; q: number; quiet: boolean }
   | { type: 'miss'; e: Ember }
   | { type: 'cinder'; e: Ember }
@@ -62,7 +62,7 @@ const REST = 13
 const RATE = 22
 
 /** One moment of the lungs: quick in the middle, slow near full and near empty, never abrupt. */
-export function lungs(s: { u: number; v: number }, held: boolean, dt: number) {
+function lungs(s: { u: number; v: number }, held: boolean, dt: number) {
   const to = held ? 0.335 * Math.sqrt(Math.max(0, 1.03 - s.u)) : -0.27 * Math.sqrt(Math.max(0, s.u + 0.03))
   s.v = to + (s.v - to) * Math.exp(-2.7 * dt)
   s.u += s.v * dt
@@ -150,7 +150,6 @@ export class Breath {
       let i = this.last > 1 && this.rnd() < 0.5 ? 0 : Math.floor(this.rnd() * open.length)
       if (i === this.last) i = (i + 1) % open.length
       this.last = i
-      const t0 = this.from + this.path.length * STEP
       const rhythms = RHYTHMS.filter((x) => x.from <= level)
       this.rhythm = rhythms[Math.floor(this.rnd() * rhythms.length)].r
       const turns: number[] = []

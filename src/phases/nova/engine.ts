@@ -23,7 +23,7 @@ export const LENGTHS = [
 ]
 
 /** `n` is how many times the nebula has bloomed. */
-export interface NebulaDef { name: string; trait: (n: number) => string }
+interface NebulaDef { name: string; trait: (n: number) => string }
 const p = (n: number, each: number) => `${Math.round(n * each * 100)}%`
 export const NEBULAE: NebulaDef[] = [
   { name: 'Crab', trait: (n) => `Its pulsar drives every wave ${p(n, 0.05)} faster` },
@@ -165,7 +165,7 @@ export function growth(g: Game, l: NovaState, to: number, mix: Mix, len: number,
 }
 /** Growth needed for the next level. */
 export const need = (lv: number) => (lv ? K.need * K.needUp ** lv : 0.14)
-export function levelAfter(n: Nebula, xp: number): { lv: number; xp: number } {
+function levelAfter(n: Nebula, xp: number): { lv: number; xp: number } {
   let lv = n.lv
   xp += n.xp
   while (lv < 300 && xp >= need(lv)) xp -= need(lv++)
@@ -301,7 +301,7 @@ export const novaEngine: Engine<NovaState> = {
       }
     }
   },
-  output: (g, l) => total(g, l) ** K.out * g.stat('n.yield'),
+  output: (g, l) => total(g, l) ** K.out,
   bot(g, l) {
     if (!l.neb.length) return
     const rare = l.since > 18000

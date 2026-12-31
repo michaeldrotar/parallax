@@ -206,6 +206,6 @@ export const gatheringEngine: Engine<GatheringState> = {
 }
 
 /** Past its best moment, by as much as `patience` allows. */
-export function ripe(g: Game, l: GatheringState, patience: number) {
+function ripe(g: Game, l: GatheringState, patience: number) {
   return l.age > 1800 && l.best > 0 && pace(g, l) < l.best * patience
 }

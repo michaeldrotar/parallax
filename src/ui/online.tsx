@@ -39,7 +39,7 @@ function check() {
   void account?.check()
 }
 /** Call every few seconds. */
-export function watchOnline() {
+function watchOnline() {
   if (!online.signedIn || document.hidden) return
   if (online.status === 'waiting' ? !later && idle() : app.host.idle > LEFT && Date.now() - checked > EVERY) check()
 }

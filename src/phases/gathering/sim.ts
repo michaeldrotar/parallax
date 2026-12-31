@@ -3,7 +3,7 @@
  * and two alike that touch become one of the next size. Units: the rim is 100.
  */
 export const RIM = 100
-export const SIZES = 10
+const SIZES = 10
 export const radius = (size: number) => 5.4 * 1.21 ** size
 
 /** warm: pays double when it merges. wild: becomes one with whatever it touches first. */
@@ -44,7 +44,7 @@ const WAIT = 0.5
 const CALM = 0.95
 export const FLOW = 10
 
-export interface SimOpts { rng?: () => number; drop?: number; level?: number; core?: number }
+interface SimOpts { rng?: () => number; drop?: number; level?: number; core?: number }
 
 export class GatherSim {
   orbs: Orb[] = []
