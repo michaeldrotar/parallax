@@ -252,7 +252,7 @@ export const SETS: Record<number, string> = {
 }
 export const THIRD = 7
 
-export interface GateDef {
+interface GateDef {
   /** The phase this gate opens. */
   to: number
   name: string
@@ -272,7 +272,7 @@ export const GATES: GateDef[] = [
   { to: 10, name: 'What is left', gives: 'A black hole. It grows heavier with each constellation you give it.', text: 'In the middle of all that light there is something that gives none back.' },
 ]
 
-export interface DarkStar {
+interface DarkStar {
   id: string
   name: string
   cost: number

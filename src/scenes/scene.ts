@@ -60,7 +60,7 @@ export interface Scene {
 
 export type SceneFactory = (ctx: SceneCtx) => Scene
 
-export interface PhaseInfo {
+interface PhaseInfo {
   id: PhaseId
   name: string
   /** Colour used for this phase across the interface. */

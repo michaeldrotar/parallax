@@ -39,7 +39,7 @@ export const ELEMENTS: { name: string; sign: string; color: RGB }[] = [
   { name: 'Iron', sign: 'Fe', color: [0.5, 0.42, 0.42] },
 ]
 
-export type UpId = 'mixing' | 'opacity' | 'convection' | 'wind' | 'pulse'
+type UpId = 'mixing' | 'opacity' | 'convection' | 'wind' | 'pulse'
 export const UPS: Record<UpId, { name: string; text: string; base: number; grow: number; max?: number; shells?: number }> = {
   mixing: { name: 'Mixing', text: 'More fresh hydrogen reaches the first shell', base: 35, grow: 1.55 },
   opacity: { name: 'Opacity', text: 'The star holds its light longer, raising output', base: 90, grow: 1.55 },
@@ -47,7 +47,7 @@ export const UPS: Record<UpId, { name: string; text: string; base: number; grow:
   wind: { name: 'Wind', text: 'Iron weighs less and more Metal drifts in', base: 120, grow: 1.65 },
   pulse: { name: 'Pulse', text: 'Choose how often the star dredges for you', base: 200000, grow: 1, max: 1, shells: 4 },
 }
-export const UP_IDS = Object.keys(UPS) as UpId[]
+const UP_IDS = Object.keys(UPS) as UpId[]
 
 const HOUR = 3600
 /** What each level of a shell, or of mixing, multiplies it by. */
@@ -79,10 +79,10 @@ export function room(g: Game, l: GiantState, p = l.p): number[] {
   return p.map((q, k) => (k < n && q > 0 ? EASE[k] * q ** 0.7 * burn * LEVEL ** l.shell[k] * (k === most ? g.stat('g.focus') : 1) : 0))
 }
 /** Hydrogen reaching the first shell. It never runs out, and grows as the star is stirred by age. */
-export const supply = (g: Game, l: GiantState) => 2.2 * g.stat('g.burn') * LEVEL ** l.up.mixing * Math.sqrt(1 + l.age / (30 * 24 * HOUR))
-/** The first shell always wastes a little of what reaches it, and less the stronger it is. */
+const supply = (g: Game, l: GiantState) => 2.2 * g.stat('g.burn') * LEVEL ** l.up.mixing * Math.sqrt(1 + l.age / (30 * 24 * HOUR))
 /** Part of what reaches a deeper shell that it catches. The rest sinks past. */
 const caught = (c: number, into: number) => (c > 0 ? c / (c + 0.35 * into) : 0)
+/** The first shell always wastes a little of what reaches it, and less the stronger it is. */
 const first = (c: number, s: number) => (c > 0 ? (c * s) / (c + s) : 0)
 
 export interface Flow {

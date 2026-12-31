@@ -4,7 +4,6 @@ import type { SceneFactory } from '../scenes/scene'
 import { Feats } from '../ui/feats'
 import type { Page } from './page'
 import { courtScene } from './court/scene'
-import { loopScene } from './loop/scene'
 import { LOOP } from './loop/panel'
 import { reactorScene } from './reactor/scene'
 import { REACTOR } from './reactor/panel'
@@ -20,7 +19,7 @@ import { holeScene } from './hole/scene'
 import { HOLE } from './hole/panel'
 
 export const FACTORIES: Record<PhaseId, SceneFactory> = {
-  1: courtScene, 2: courtScene, 3: courtScene, 4: loopScene, 5: reactorScene,
+  1: courtScene, 2: courtScene, 3: courtScene, 4: courtScene, 5: reactorScene,
   6: gatheringScene, 7: sphereScene, 8: giantScene, 9: novaScene, 10: holeScene,
 }
 /** The panel of each phase, page by page. */

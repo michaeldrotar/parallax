@@ -2,7 +2,7 @@ import type { Gfx, RGB } from '../../gfx/gfx'
 import type { Pointer, SceneFactory } from '../../scenes/scene'
 import { Particles, TAU, clamp, ease, mix, near, scale } from '../../scenes/fx'
 import { MODS, contained, driveOf, slots, survey, type Mod, type ReactorState } from './engine'
-import { BEAT, SHIELD_R, Swarm, shieldHalf, swarmSize, turn } from './swarm'
+import { BEAT, SHIELD_R, Swarm, shieldHalf, swarmSize } from './swarm'
 
 /**
  * Space, the vessel's inner light and the plasma at its centre.

@@ -1,7 +1,7 @@
 import type { PhaseId } from '../core/types'
 
 /** What to do in each phase, in as few words as it takes. `play` has a version for keys and one for controllers, in which `{leftStick}` and the like stand for a picture. */
-export interface GuideDef { play: string; keys: string; pad: string; build: string; aim: string }
+interface GuideDef { play: string; keys: string; pad: string; build: string; aim: string }
 
 export const GUIDE: Record<PhaseId, GuideDef> = {
   1: {

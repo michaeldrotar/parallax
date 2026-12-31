@@ -20,7 +20,7 @@ const COOL: RGB = [0.55, 0.85, 1.3]
 const WARM: RGB = [1.4, 0.85, 0.3]
 const hash = (n: number) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x) }
 
-export interface Drawn { x: number; y: number; r: number; size: number; trait?: Trait; flash?: number; seed?: number; a?: number }
+interface Drawn { x: number; y: number; r: number; size: number; trait?: Trait; flash?: number; seed?: number; a?: number }
 
 /**
  * One orb, lit from the core. Every size has its own surface, so that it can be

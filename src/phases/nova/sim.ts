@@ -5,7 +5,7 @@
  */
 export interface Box { x0: number; y0: number; x1: number; y1: number }
 export interface Hand { on: boolean; x: number; y: number; vx: number; vy: number; tx: number; ty: number; got: number; el: number[] }
-export interface Knot { x: number; y: number; heat: number; mass: number; el: number[]; held: boolean; phase: number }
+interface Knot { x: number; y: number; heat: number; mass: number; el: number[]; held: boolean; phase: number }
 export interface NewStar {
   x: number; y: number; vx: number; vy: number
   /** 1 is the smallest that shines. */

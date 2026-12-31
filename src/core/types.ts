@@ -2,10 +2,6 @@ import type { Game } from './game'
 
 export type PhaseId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10
 
-/**
- * The part of a phase that keeps running without the player. Free of DOM and
- * rendering, deterministic, and correct for any size of `dt`.
- */
 /** Set aside whatever is no longer known, with `plain` in its place, and put it back once it is. */
 export function shelve<K>(l: { aside?: (K | null)[] }, cells: (K | null)[], known: K[], plain: K | null = null) {
   const aside = (l.aside ??= [])
@@ -21,6 +17,10 @@ export function shelve<K>(l: { aside?: (K | null)[] }, cells: (K | null)[], know
   })
 }
 
+/**
+ * The part of a phase that keeps running without the player. Free of DOM and
+ * rendering, deterministic, and correct for any size of `dt`.
+ */
 export interface Engine<L = any> {
   init(): L
   /** Advance by `dt` game seconds, from a frame to several hours. */

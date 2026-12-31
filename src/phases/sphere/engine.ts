@@ -9,7 +9,7 @@ import type { FlagName } from '../../data/stats'
  */
 export type Kind = 'collector' | 'foundry' | 'mirror' | 'radiator' | 'relay' | 'lens'
 
-export interface KindDef {
+interface KindDef {
   name: string
   flag?: FlagName
   text: string
@@ -29,7 +29,7 @@ export const KINDS: Record<Kind, KindDef> = {
   relay: { name: 'Relay', flag: 'd.relay', text: 'Links opposite panels as neighbours and strengthens the link. Casts no shade.', gain: 'Stronger joins', color: [0.62, 0.45, 1], panel: 1500, level: 6000 },
   lens: { name: 'Lens', flag: 'd.lens', text: 'Doubles collector output along a line without adding heat or shade. Each collector benefits from just one lens.', gain: 'Stronger focus', color: [0.95, 0.95, 0.85], panel: 2500, level: 9000 },
 }
-export const KIND_IDS = Object.keys(KINDS) as Kind[]
+const KIND_IDS = Object.keys(KINDS) as Kind[]
 
 export interface SphereState {
   lattice: number
@@ -47,7 +47,7 @@ export interface SphereState {
 
 // ── The grid ───────────────────────────────────────────────────────────────
 
-export const MAX_RADIUS = 7
+const MAX_RADIUS = 7
 export const DIRS = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]] as const
 export interface Cell {
   q: number
@@ -201,7 +201,7 @@ const price = (g: Game, l: SphereState, k: Kind, have: number) => KINDS[k].panel
 export const panelCost = (g: Game, l: SphereState, k: Kind) => price(g, l, k, count(l, k))
 export const levelCost = (g: Game, l: SphereState, k: Kind) => KINDS[k].level * 1.15 ** (l.level[k] ?? 0) * g.stat('d.cost')
 /** What taking a panel down gives back. */
-export const refund = (g: Game, l: SphereState, k: Kind) => 0.9 * price(g, l, k, Math.max(0, count(l, k) - 1))
+const refund = (g: Game, l: SphereState, k: Kind) => 0.9 * price(g, l, k, Math.max(0, count(l, k) - 1))
 /** Lattice needed to have `k` in cell `i`, less whatever is given back. */
 export const swapCost = (g: Game, l: SphereState, i: number, k: Kind | null) => {
   const was = l.cells[i] ?? null
