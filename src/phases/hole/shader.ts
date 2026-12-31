@@ -15,7 +15,10 @@ const RAYS = 1024
  * ray is there (1 / radius), by how much it is bent in the end, and whether it
  * falls in.
  */
-export const RAY: Table = (() => {
+export const RAY: Table = { w: RAYS, h: STEPS + 1, get data() { return trace() } }
+
+/** Big, and only read once, on the way to the graphics card. So nothing keeps it here. */
+function trace() {
   const data = new Float32Array(RAYS * (STEPS + 1) * 4)
   let bend = 0
   // Inwards, so that rays that fall in keep the bend of the last that did not.
@@ -40,8 +43,8 @@ export const RAY: Table = (() => {
     }
     for (let y = 0; y <= STEPS; y++) data.set([way[y] ?? (dark ? 2 : -1), bend, dark, 0], (y * RAYS + x) * 4)
   }
-  return { w: RAYS, h: STEPS + 1, data }
-})()
+  return data
+}
 
 /** Reads the table for a ray `b` off centre, `phi` round the mass, and says where a point of the sky appears. */
 const RAYS_GLSL = `

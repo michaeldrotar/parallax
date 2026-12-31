@@ -17,6 +17,10 @@ export default defineConfig({
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 2000,
-    rollupOptions: { input: ['index.html', 'play/index.html', 'privacy/index.html', 'admin/index.html', 'moved/index.html'] },
+    rollupOptions: {
+      input: ['index.html', 'play/index.html', 'privacy/index.html', 'admin/index.html', 'moved/index.html'],
+      // Browsers keep a script with other characters at twice its size.
+      output: { charset: 'ascii' },
+    },
   },
 })
