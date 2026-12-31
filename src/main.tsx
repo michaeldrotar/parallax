@@ -32,9 +32,10 @@ document.head.append(Object.assign(document.createElement('script'), { src: 'htt
 
 function start() {
   const ui = document.getElementById('ui')!
+  const view = document.getElementById('view') as HTMLCanvasElement
   let gfx: Gfx
   try {
-    gfx = new Gfx(document.getElementById('view') as HTMLCanvasElement, document.getElementById('over') as HTMLCanvasElement)
+    gfx = new Gfx(view, document.getElementById('over') as HTMLCanvasElement)
   } catch {
     report('game_error', { error: 'No graphics' })
     ui.innerHTML = '<p style="position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:2rem">Parallax Ascension couldn’t start. Check that WebGL 2 is enabled or try another browser.</p>'
@@ -66,7 +67,7 @@ function start() {
   sound.start()
   app.place = game.s.phase
   app.host.go(app.place)
-  app.host.listen(document.getElementById('view')!)
+  app.host.listen(view)
   addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return
     app.keyed = true
@@ -93,10 +94,9 @@ function start() {
     if (!app.sealed && Date.now() > app.held && mine()) app.warn = store(game.own, game.home && game.s) ? (lost ? 'Reload to restore the picture.' : '') : 'Can’t save here. Copy your code in Settings.'
   }
   if (unread) toast('Couldn’t read your last save', 'It’s been set aside. A new game has begun.')
-  ;(app as any).save = save
+  app.save = save
 
   // Phones take the graphics away from sleeping tabs. The game goes on; the picture needs a fresh start.
-  const view = document.getElementById('view')!
   const restart = () => { save(); location.reload() }
   view.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; save(); redraw() })
   view.addEventListener('webglcontextrestored', restart)
@@ -153,7 +153,7 @@ if (app.dev) {
     play: start,
     wait: (take) => render(<Elsewhere take={take} />, document.getElementById('ui')!),
     leave: () => {
-      ;(app as any).save?.()
+      app.save()
       app.sealed = true
       location.reload()
     },

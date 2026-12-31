@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks'
 import { mult, num, pct } from '../../core/format'
 import { rgbCss } from '../../gfx/gfx'
-import { app, redraw, useLive } from '../../ui/app'
+import { app, changed, useLive } from '../../ui/app'
 import { Key } from '../../ui/key'
 import { Button, RingKeys, Section, Slider } from '../../ui/kit'
 import { useRing } from '../../ui/ring'
@@ -17,10 +17,9 @@ const INNER = 94
 const MID = 117
 
 const state = () => app.game.engine(5)!.l as ReactorState
-const changed = (note: number) => {
+const fitted = (note: number) => {
   app.sound.note(note, { vol: 0.35 })
-  app.game.touch()
-  redraw()
+  changed()
 }
 
 export const REACTOR: Page[] = [
@@ -45,13 +44,13 @@ function Ring() {
   const trade = (i: number) => {
     if (i !== from) {
       ;[l.ring[from], l.ring[i]] = [mod(i), mod(from)]
-      changed(4)
+      fitted(4)
     }
     setFrom(-1)
   }
   const { at, open, put, marked } = useRing<Mod>('reactor', n, have, mod, (i, m) => {
     l.ring[i] = m
-    changed(MOD_IDS.indexOf(m) + 2)
+    fitted(MOD_IDS.indexOf(m) + 2)
   }, (e, at) => {
     if (swap && /^(Digit|Numpad\d|Arrow(Up|Down))/.test(e.code)) return true
     if (e.code !== 'KeyX' && !(swap && e.code === 'Enter')) return false
@@ -144,13 +143,13 @@ function Drive() {
     <Section title="Drive" aside={`${pct(drive)}`}>
       <Curve at={drive} f={(d) => yieldAt(r, d) / peak} held={(d) => contained(r, d)} />
       <div class="reactor-slide">
-        <Slider label="Drive" value={drive} onInput={(v) => { l.drive = v; l.gov = false; g.touch(); redraw() }} />
+        <Slider label="Drive" value={drive} onInput={(v) => { l.drive = v; l.gov = false; changed() }} />
       </div>
       <p class="note">
         {gov ? 'The governor holds the drive at its best.' : out > peak * 0.995 ? <span class="good">Peak output for this ring.</span> : <>Higher drive speeds up the balls. The dotted line shows how many stay in. <b class="good">{mult(peak / Math.max(out, peak * 1e-3))}</b> output at the peak.</>}
       </p>
       {g.has('r.governor') && (
-        <Button onClick={() => { l.drive = drive; l.gov = !l.gov; changed(3) }}>{gov ? 'Set drive by hand' : 'Use governor'}</Button>
+        <Button onClick={() => { l.drive = drive; l.gov = !l.gov; fitted(3) }}>{gov ? 'Set drive by hand' : 'Use governor'}</Button>
       )}
     </Section>
   )
@@ -175,7 +174,7 @@ function Levels() {
                 <span>{MODS[m].name} <small>level {lv}</small></span>
                 <small>{mult(power(lv))} {MODS[m].level}</small>
               </div>
-              <Button repeat disabled={l.flux < cost} label={`Strengthen ${MODS[m].name}`} onClick={() => levelUp(g, l, m) && changed(lv % 8)}>
+              <Button repeat disabled={l.flux < cost} label={`Strengthen ${MODS[m].name}`} onClick={() => levelUp(g, l, m) && fitted(lv % 8)}>
                 <span class="price">{num(cost)}</span>
                 <small>{used ? <span class="good">{mult3(ifLevelled(g, l, m))}</span> : 'not in use'}</small>
               </Button>

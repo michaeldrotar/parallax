@@ -75,10 +75,15 @@ function step(b: { x: number; y: number; vx: number; vy: number; l: number }, h:
   b.l = b.x * b.vy - b.y * b.vx
 }
 
+/** A ball as it leaves the player's hand, with its angular momentum. */
+function thrown(a: number, vx: number, vy: number) {
+  const [x, y] = [Math.cos(a) * OUTER, Math.sin(a) * OUTER]
+  return { x, y, vx, vy, l: x * vy - y * vx }
+}
+
 /** Where a throw would go: points at even spacing, and its closest approach on the first pass. */
 export function predict(a: number, vx: number, vy: number, h: number, length: number, gap = 0.16) {
-  const b = { x: Math.cos(a) * OUTER, y: Math.sin(a) * OUTER, vx, vy, l: 0 }
-  b.l = b.x * vy - b.y * vx
+  const b = thrown(a, vx, vy)
   const pts: { x: number; y: number }[] = []
   let gone = 0
   let near = { x: b.x, y: b.y, r: OUTER }
@@ -104,8 +109,7 @@ export function predict(a: number, vx: number, vy: number, h: number, length: nu
 
 /** How far a ball thrown now would go round before it falls in or gets away. */
 export function flight(a: number, vx: number, vy: number, h: number, most = 12) {
-  const b = { x: Math.cos(a) * OUTER, y: Math.sin(a) * OUTER, vx, vy, l: 0 }
-  b.l = b.x * vy - b.y * vx
+  const b = thrown(a, vx, vy)
   const path: { x: number; y: number }[] = []
   let turn = 0
   let end: 'falls' | 'away' | 'flies' = 'flies'

@@ -43,6 +43,18 @@ export function Dialog({ title, tabs, wide, children }: { title?: string; tabs?:
   )
 }
 
+/** A question or a message over everything. Clicking beside it closes it, if it may be left. */
+export function Modal({ title, close, children }: { title: string; close?: () => void; children: ComponentChildren }) {
+  return (
+    <div class="veil" onClick={close}>
+      <div class="modal" role="dialog" aria-label={title} onClick={close && ((e) => e.stopPropagation())}>
+        <h2>{title}</h2>
+        {children}
+      </div>
+    </div>
+  )
+}
+
 /** Press and hold to repeat, for anything a player will want many of. */
 export function Button({ onClick, disabled, children, title, kind = '', repeat, label, on }: {
   onClick: () => void

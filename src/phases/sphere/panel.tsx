@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { num } from '../../core/format'
 import { rgbCss } from '../../gfx/gfx'
-import { app, redraw, useLive } from '../../ui/app'
+import { app, changed, useLive } from '../../ui/app'
 import { Button, Section, Stat } from '../../ui/kit'
 import {
   GRID, KINDS, build, compare, count, known, levelCost, lineThrough, move, place, radius, raise, shine, size, sphereEngine, swapCost, withMove, withPanel,
@@ -63,7 +63,6 @@ function Shell() {
   const kinds = known(g)
   const sci = g.s.settings.sci
   const here = pick >= 0 ? l.cells[pick] ?? null : null
-  const done = () => { g.touch(); redraw() }
 
   // Keep the chosen cell in sight above the tray.
   useEffect(() => {
@@ -78,7 +77,7 @@ function Shell() {
 
   const tap = (i: number) => {
     if (moving && pick >= 0) {
-      if (i !== pick) { move(l, pick, i); done() }
+      if (i !== pick) { move(l, pick, i); changed() }
       setMoving(false)
       setAt(i)
     } else setAt(i === pick ? -1 : i)
@@ -137,7 +136,7 @@ function Shell() {
               <div class="sphere-small">{move_ ? 'Choose a destination. Numbers show the change in output.' : describe(here, glow.ease[pick], glow.light[pick])}</div>
             </div>
             {here && <Button onClick={() => setMoving(!moving)}>{moving ? 'Cancel' : 'Move'}</Button>}
-            {here && !moving && <Button label="Remove panel" title={g.free ? undefined : `Gives back ${num(-swapCost(g, l, pick, null), sci)} lattice`} onClick={() => { build(g, l, pick, null); done() }}>Remove</Button>}
+            {here && !moving && <Button label="Remove panel" title={g.free ? undefined : `Gives back ${num(-swapCost(g, l, pick, null), sci)} lattice`} onClick={() => { build(g, l, pick, null); changed() }}>Remove</Button>}
           </div>
           {!moving && (
             <div class="sphere-kinds">
@@ -145,7 +144,7 @@ function Shell() {
                 const c = compare(g, l, withPanel(l, pick, k))
                 const cost = swapCost(g, l, pick, k)
                 return (
-                  <button type="button" key={k} class="btn sphere-kind" disabled={cost > l.lattice} title={KINDS[k].text} onClick={() => { if (build(g, l, pick, k)) done() }}>
+                  <button type="button" key={k} class="btn sphere-kind" disabled={cost > l.lattice} title={KINDS[k].text} onClick={() => { if (build(g, l, pick, k)) changed() }}>
                     <span class="sphere-name"><Sign kind={k} size={18} />{KINDS[k].name}</span>
                     <span class={tone(c.output)}>{times(c.output)} output</span>
                     {!g.free && <>
@@ -170,7 +169,6 @@ function Levels() {
   const l = state()
   const kinds = known(g)
   const sci = g.s.settings.sci
-  const done = () => { g.touch(); redraw() }
   return (
     <>
       {g.has('d.architect') && (
@@ -179,7 +177,7 @@ function Levels() {
             <b>Architects</b>
             <span class="sphere-small">Each hour they build in empty cells and upgrade panels. Your layout stays in place.</span>
           </span>
-          <input type="checkbox" checked={l.architect} onChange={() => { l.architect = !l.architect; done() }} />
+          <input type="checkbox" checked={l.architect} onChange={() => { l.architect = !l.architect; changed() }} />
         </label>
       )}
 
@@ -201,7 +199,7 @@ function Levels() {
                   </div>
                 )}
               </div>
-              <Button repeat disabled={!have || cost > l.lattice} label={`${KINDS[k].gain}, ${num(cost, sci)} lattice`} onClick={() => { if (raise(g, l, k)) done() }}>
+              <Button repeat disabled={!have || cost > l.lattice} label={`${KINDS[k].gain}, ${num(cost, sci)} lattice`} onClick={() => { if (raise(g, l, k)) changed() }}>
                 <span class="price">{num(cost, sci)}</span>
               </Button>
             </div>

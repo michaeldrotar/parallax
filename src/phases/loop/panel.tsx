@@ -1,6 +1,6 @@
 import { mult, num } from '../../core/format'
 import { rgbCss } from '../../gfx/gfx'
-import { app, redraw, useLive } from '../../ui/app'
+import { app, changed, useLive } from '../../ui/app'
 import { Button, RingKeys, Section, Stat } from '../../ui/kit'
 import { useRing } from '../../ui/ring'
 import { earning, type Page } from '../page'
@@ -27,8 +27,7 @@ function Beats() {
   const { at, open, put, marked } = useRing<Beat>('loop', n, have, beat, (i, b) => {
     l.ring[i] = b
     app.sound.note(BEAT_IDS.indexOf(b) + 2, { vol: 0.4 })
-    g.touch()
-    redraw()
+    changed()
   })
   const sounding = (app.host.scene as { beat?: number } | null)?.beat
   const change = (b: Beat) => {
@@ -109,8 +108,7 @@ function Levels() {
                 if (l.tempo < levelCost(l, b)) return
                 l.tempo -= levelCost(l, b)
                 l.level[b] = (l.level[b] ?? 0) + 1
-                g.touch()
-                redraw()
+                changed()
               }}><span class="price">{num(cost)}</span></Button>
             </div>
           )

@@ -5,7 +5,7 @@ import { clear, deeds, fresh, kept, reach, revive, store, VERSION, type Save } f
 import { PHASES } from '../scenes/scene'
 import { app, redraw } from './app'
 import { carryOn, toast } from './director'
-import { Button } from './kit'
+import { Button, Modal } from './kit'
 import { mine } from './seat'
 
 /**
@@ -63,7 +63,7 @@ export async function startOnline(load: () => Promise<Shared> = () => import(/* 
     // Big moments are worth more than waiting for the next time it saves.
     app.game.on((e) => {
       if (!online.signedIn || !['constellation', 'phase', 'reborn'].includes(e.type)) return
-      ;(app as any).save?.()
+      app.save()
       check()
     })
     redraw()
@@ -120,15 +120,12 @@ function ask<T>(View: ComponentType<{ answer: (a?: T) => void }>): Promise<T | u
 async function choose({ here, online, savedAt }: Clash) {
   if (later) return
   const pick = await ask<'here' | 'online'>(({ answer }) => (
-    <div class="veil" onClick={() => answer()}>
-      <div class="modal" role="dialog" aria-label="Which game do you want to use?" onClick={(e) => e.stopPropagation()}>
-        <h2>Which game do you want to use?</h2>
-        <p class="note">You have one here and another in your account. The one you don’t pick is kept on your account page.</p>
-        <Version title="On this device" text={here} pick={() => answer('here')} />
-        <Version title="In your account" text={online} when={savedAt} pick={() => answer('online')} />
-        <Button kind="quiet" onClick={() => answer()}>Decide later</Button>
-      </div>
-    </div>
+    <Modal title="Which game do you want to use?" close={() => answer()}>
+      <p class="note">You have one here and another in your account. The one you don’t pick is kept on your account page.</p>
+      <Version title="On this device" text={here} pick={() => answer('here')} />
+      <Version title="In your account" text={online} when={savedAt} pick={() => answer('online')} />
+      <Button kind="quiet" onClick={() => answer()}>Decide later</Button>
+    </Modal>
   ))
   if (!pick) later = true
   return pick
@@ -148,14 +145,11 @@ function Version({ title, text, when, pick }: { title: string; text: string; whe
 
 const adopt = async (texts: string[]) =>
   !!(await ask<boolean>(({ answer }) => (
-    <div class="veil">
-      <div class="modal" role="dialog" aria-label="Copy this game to your account?">
-        <h2>Copy this game to your account?</h2>
-        <p class="note">Someone played it here with another account: {texts.map(describe).join('; ')}. If you leave it, it comes back when they sign in here again.</p>
-        <Button onClick={() => answer(false)}>Leave it and start a new game</Button>
-        <Button onClick={() => answer(true)}>Copy it</Button>
-      </div>
-    </div>
+    <Modal title="Copy this game to your account?">
+      <p class="note">Someone played it here with another account: {texts.map(describe).join('; ')}. If you leave it, it comes back when they sign in here again.</p>
+      <Button onClick={() => answer(false)}>Leave it and start a new game</Button>
+      <Button onClick={() => answer(true)}>Copy it</Button>
+    </Modal>
   )))
 
 const ASKED = 'parallax.signing-in'
@@ -204,7 +198,7 @@ export function Online() {
     try {
       sessionStorage.setItem(ASKED, '1')
     } catch {}
-    ;(app as any).save?.()
+    app.save()
     account!.signIn().catch(() => setFailed(true))
   }
   return (

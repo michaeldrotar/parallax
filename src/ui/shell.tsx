@@ -17,7 +17,7 @@ import { Rush, SavedTime } from './saved'
 import { Settings } from './settings'
 import { SkyView } from './skyview'
 import { toggleMute } from './keys'
-import { Button, Close, Tabs } from './kit'
+import { Button, Close, Modal, Tabs } from './kit'
 import { notice } from './online'
 import * as I from './icons'
 import { Key, Words } from './key'
@@ -238,23 +238,19 @@ function Welcome() {
   const s = app.game.s
   const close = () => { app.away = null; redraw() }
   return (
-    <div class="veil" onClick={close}>
-      <div class="modal" onClick={(e) => e.stopPropagation()}>
-        <h2>{s.cycle > 1 ? 'Still dreaming' : 'While you were away'}</h2>
-        {a.saved > 0 ? (
-          <>
-            <p class="haul">+{time(a.saved)} <small>saved</small></p>
-            <p class="note">Hold <I.Forward /> <Key k="T" pad="leftTrigger" /> to speed up time and use it.</p>
-            <Button kind="main" onClick={close}>Continue</Button>
-          </>
-        ) : (
-          <>
-            <p class="note">Time away · {time(a.real)}</p>
-            <p class="haul">+{num(a.energy, s.settings.sci)} <small>energy</small></p>
-            <Button kind="main" onClick={close}>Continue</Button>
-          </>
-        )}
-      </div>
-    </div>
+    <Modal title={s.cycle > 1 ? 'Still dreaming' : 'While you were away'} close={close}>
+      {a.saved > 0 ? (
+        <>
+          <p class="haul">+{time(a.saved)} <small>saved</small></p>
+          <p class="note">Hold <I.Forward /> <Key k="T" pad="leftTrigger" /> to speed up time and use it.</p>
+        </>
+      ) : (
+        <>
+          <p class="note">Time away · {time(a.real)}</p>
+          <p class="haul">+{num(a.energy, s.settings.sci)} <small>energy</small></p>
+        </>
+      )}
+      <Button kind="main" onClick={close}>Continue</Button>
+    </Modal>
   )
 }

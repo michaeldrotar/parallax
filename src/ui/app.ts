@@ -42,6 +42,8 @@ export const app = {
   pad: null as null | string,
   /** The save is being replaced: leave it alone. */
   sealed: false,
+  /** Save now, if the game may. */
+  save: () => {},
   /** Until this moment, the save stays as it is, because the player's account is being brought in line with it. */
   held: 0,
 }
@@ -49,6 +51,16 @@ export const app = {
 const subs = new Set<() => void>()
 export function redraw() {
   for (const f of subs) f()
+}
+/** The player has changed something in the game: work it out again and show it. */
+export function changed() {
+  app.game.touch()
+  redraw()
+}
+/** A handler that does this to the game. */
+export const act = (f: () => unknown) => () => {
+  f()
+  changed()
 }
 /** Re-render on every change, and `hz` times a second for running numbers. */
 export function useLive(hz = 5) {
