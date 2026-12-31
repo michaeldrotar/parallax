@@ -189,7 +189,7 @@ function work(now: number, dt: number, pad: Pad, fresh: boolean) {
   const dialog = !!root?.matches('.modal')
   const sky = app.sky && !dialog
   // Something has opened or closed: whatever is held was meant for what was there before.
-  const is = `${dialog} ${app.view} ${sky} ${!!root}`
+  const is = `${dialog} ${!!app.ask} ${app.view} ${sky} ${!!root}`
   if (is !== was) {
     if (was) pads.settle()
     was = is
@@ -259,7 +259,7 @@ function push(now: number, { pressed }: Pad, { root, sky, dialog }: { root: Elem
     among = false
     const tabs = dialog ? root : document.querySelector(sky ? '.menu' : '.panel')
     if (tabs) turn(tabs, pressed[leftShoulder] ? -1 : 1)
-  } else if (pressed[leftTrigger]) {
+  } else if (pressed[leftTrigger] && !app.ask) {
     app.away = null
     hold('pad')
   } else if (does === 'confirm') {

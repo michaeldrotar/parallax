@@ -1,3 +1,4 @@
+import type { ComponentType } from 'preact'
 import { useEffect, useReducer, useRef } from 'preact/hooks'
 import { loud } from '../audio/mute'
 import type { Game } from '../core/game'
@@ -20,6 +21,8 @@ export const app = {
   line: null as null | { text: string; t: number },
   toast: null as null | { title: string; text: string; t: number },
   away: null as null | Away,
+  /** A question about the player's account, over everything else. `later` closes it without an answer. */
+  ask: null as null | { view: ComponentType; later: () => void },
   /** Scene on screen; differs from the phase only when revisiting with Déjà vu. */
   place: 1 as PhaseId,
   /** The page of each phase's panel that was open last. */
@@ -39,6 +42,8 @@ export const app = {
   pad: null as null | string,
   /** The save is being replaced: leave it alone. */
   sealed: false,
+  /** Until this moment, the save stays as it is, because the player's account is being brought in line with it. */
+  held: 0,
 }
 
 const subs = new Set<() => void>()

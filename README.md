@@ -114,6 +114,14 @@ The game adds these events through [`src/core/report.ts`](src/core/report.ts). E
 
 One save in the browser's local storage. Settings has a code to back it up or move it to another device. Free play is kept beside it.
 
+Players who sign in, in Settings or on the homepage, also keep the save in their [Stay Put Games account](https://github.com/michaeldrotar/stay-put-games#keep-saves-in-an-account), through [`src/ui/online.tsx`](src/ui/online.tsx). Free play and the settings stay on the device.
+
+- **Time is not progress.** A save earns the same whichever device it waits on, so `deeds` in [`src/core/save.ts`](src/core/save.ts) leaves out everything that time alone changes. A device that only waited goes on with the newer save without a question. Something new that players can change has to show up in `deeds`. Whatever they work in a panel counts through `moves`.
+- **A first life that is still in The Dark is not a game yet**, so it never takes the place of one.
+- **A save that replaces another**, such as from a code, an old address or after damage, calls `apart`, so that the player is asked before it replaces the one in the account.
+
+To try it locally, run the studio site and its save store as that link describes, then start the game with `VITE_ACCOUNT` set to the address of the local `account.js`.
+
 The game has been at michaeldrotar.com/parallax and then at parallax.stayputgames.com. Old links still work and bring the save along, one address at a time. [`vercel.json`](vercel.json) answers parallax.stayputgames.com with [`moved/index.html`](moved/index.html), which sends the player on, and every page here takes in what it sends. Players who come straight to `/play` here are sent there and back once, before their first game. The rules are in [`src/moved.ts`](src/moved.ts).
 
 Only one window plays at a time, so that a save cannot earn twice ([`src/ui/seat.ts`](src/ui/seat.ts)). Any other runs nothing until the first closes or the player chooses to play there, and only then reads the save. Previews with `?dev` are exempt.

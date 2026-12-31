@@ -1,3 +1,4 @@
+import { apart } from './apart'
 import type { PhaseId } from './types'
 
 export interface Save {
@@ -34,6 +35,8 @@ export interface Save {
   count: Record<string, number>
   /** What the player has done by hand, in every life and in free play. */
   tally: Record<string, number>
+  /** How often the player has changed what they built or spent saved time, so that an account can tell that they did. */
+  moves: number
   // Black hole
   swallowed: string[]
   mass: number
@@ -57,7 +60,7 @@ export interface Save {
 export const fresh = (now = Date.now()): Save => ({
   v: 1, era: 3, created: now, last: now, energy: 0, total: 0, allTime: 0, tau: 0, phaseTau: 0, phase: 1, cycle: 1,
   stars: {}, choice: {}, local: {}, legacy: 0, avg: 0, log: [], firsts: [], mastery: {},
-  saved: 0, count: {}, tally: {},
+  saved: 0, count: {}, tally: {}, moves: 0,
   swallowed: [], mass: 1,
   echoes: 0, echoTotal: 0, dark: [], shadow: 0, crossed: false, reflected: [], tideHold: { level: 0, until: 0, ready: 0 },
   ascendant: [], companion: 0, bond: {}, filaments: [], keep: [],
@@ -97,7 +100,11 @@ export function load(): Save | null {
     // Never let a new game overwrite a save that could not be read.
     try {
       unread = !!raw
-      if (raw) localStorage.setItem(`${slot}.unread`, raw)
+      if (raw) {
+        localStorage.setItem(`${slot}.unread`, raw)
+        localStorage.removeItem(slot)
+        apart(localStorage)
+      }
     } catch {}
     return null
   }
@@ -116,6 +123,36 @@ export function clear() {
     localStorage.removeItem(slot)
     localStorage.removeItem(`${slot}.free`)
   } catch {}
+}
+
+/** For accounts: an older game leaves alone what a newer one has saved. Goes up when it couldn't play that right. */
+export const VERSION = 1
+
+/** The save as an account keeps it: null for none, or for a life that has yet to leave the dark, and undefined if it can't be read. */
+export function kept(): string | null | undefined {
+  try {
+    const raw = localStorage.getItem(slot)
+    if (!raw) return null
+    const { phase, cycle } = revive(raw)
+    return phase === 1 && cycle === 1 ? null : raw
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * What the player has done, without what time alone brings. Time passes the same for a save on every device,
+ * so two that differ only in that are the same game.
+ */
+export function deeds(json: string): string {
+  const { era, last, energy, total, allTime, tau, phaseTau, local, legacy, avg, log, firsts, saved, count, bond, shadow, tideHold, settings, ...rest } = revive(json)
+  return JSON.stringify({ ...rest, tide: tideHold.level })
+}
+
+/** How far the player is, as a number that never goes down: the stars of this life, after all lives before it. */
+export function reach(json: string): number {
+  const { cycle, stars } = revive(json)
+  return cycle * 10000 + Object.values(stars).reduce((n, rank) => n + rank, 0)
 }
 
 export function revive(json: string): Save {

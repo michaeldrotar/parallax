@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact'
 import { useState } from 'preact/hooks'
 import { fullRate, limitBehind, soundBehind } from '../core/device'
+import { apart } from '../core/apart'
 import { clear, decode, encode, store } from '../core/save'
 import { loud, muteOne, setLevel, type Channel } from '../audio/mute'
 import { app, hear, redraw } from './app'
@@ -8,6 +9,7 @@ import * as I from './icons'
 import { Key } from './key'
 import { toggleMute } from './keys'
 import { Button, Dialog, Slider } from './kit'
+import { Online, online } from './online'
 
 export function Settings() {
   const s = app.game.own
@@ -37,7 +39,7 @@ export function Settings() {
     try {
       const next = decode(code)
       app.sealed = true
-      store(next)
+      if (store(next)) apart(localStorage)
       location.reload()
     } catch {
       setNote('That code didn’t work. Copy the entire code, starting with “PARALLAX1.”')
@@ -45,6 +47,7 @@ export function Settings() {
   }
   return (
     <Dialog title="Settings">
+        <Online />
         {channel('sound', 'Sounds', I.Sound, I.Mute)}
         {channel('music', 'Music', I.Music, I.NoMusic)}
         <Button on={set.mute} onClick={toggleMute}>{set.mute ? 'Unmute' : 'Mute everything'} <Key k="M" /></Button>
@@ -61,7 +64,7 @@ export function Settings() {
         {check(limitBehind(), () => limitBehind(!limitBehind()), 'Limit frame rate in background', 'Draws 30 frames a second while you use another window. Saves battery.')}
         <div class="sec">
           <h3>Your save</h3>
-          <p class="note">This browser saves your game. Copy your code to make a backup or move to another device.</p>
+          <p class="note">Copy your code to make a backup{online.signedIn ? '' : ' or move to another device'}.</p>
           <div class="wrap">
             <Button onClick={async () => { const c = encode(s); try { await navigator.clipboard.writeText(c); setNote('Save code copied.') } catch { setCode(c); setNote('Copy the code below.') } }}>Copy my code</Button>
           </div>
@@ -70,7 +73,7 @@ export function Settings() {
           {note && <p class="note" role="status">{note}</p>}
           {!sure ? <Button kind="quiet" onClick={() => setSure(true)}>Start over</Button> : (
             <div class="card">
-              <p>You’ll erase every life and echo saved here. You can’t undo this.</p>
+              <p>{online.signedIn ? 'You’ll erase every life and echo, on all your devices. A copy stays on your account page.' : 'You’ll erase every life and echo saved here. You can’t undo this.'}</p>
               <div class="wrap">
                 <Button kind="warn" onClick={() => { app.sealed = true; clear(); location.href = location.pathname + (app.dev ? '?dev' : '') }}>Erase and start over</Button>
                 <Button onClick={() => setSure(false)}>Keep my save</Button>

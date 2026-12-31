@@ -29,7 +29,7 @@ export const HOTKEYS: { code: string; key: string; name: string; on: () => boole
 /** Go to the place that a key stands for, if it is there now. */
 export function go(code: string) {
   const hot = HOTKEYS.find((h) => h.code === code)
-  if (!app.away && hot?.on()) hot.go()
+  if (!app.away && !app.ask && hot?.on()) hot.go()
 }
 
 /** Every control that keys can reach. Tabs and the way out have keys of their own. */
@@ -45,7 +45,7 @@ addEventListener('focusin', (e) => (last = e.target as Element))
 /** Where to begin among these: at what is in use, or what is marked as first, or else at the top. */
 export const start = (all: HTMLElement[]) => all.find((e) => e.matches('[aria-pressed="true"], [data-first], [data-first] *')) ?? all[0]
 /** Give a key to the page that has keys of its own. Returns true if it was used. */
-export const pageKey = (e: KeyboardEvent) => !!app.pageKeys?.(e)
+export const pageKey = (e: KeyboardEvent) => !!app.pageKeys?.(e) && !!++app.game.s.moves
 
 /** Start at the top of whatever has just been opened. */
 function begin() {
@@ -116,6 +116,7 @@ export function nearest(all: HTMLElement[], from: Element | null, [dx, dy]: [num
 
 /** Close whatever is open, or step back in it. Returns false if there is nothing to close. */
 export function back(): boolean {
+  if (app.ask) return app.ask.later(), true
   if (app.away) return (app.away = null), redraw(), true
   if (app.view && app.view !== 'panel') return show(null), true
   if (app.sky) return skyKey(new KeyboardEvent('keydown', { code: 'Escape' })) || (toggleSky(), true)
@@ -156,7 +157,7 @@ export function press(e: KeyboardEvent): boolean {
   }
   if (typing) return false
   const hot = HOTKEYS.find((h) => h.code === e.code)
-  if (hot && !app.hush && hot.on() && (!app.away || hot.key === 'T')) {
+  if (hot && !app.hush && !app.ask && hot.on() && (!app.away || hot.key === 'T')) {
     if (!e.repeat) hot.go()
     return true
   }

@@ -47,12 +47,14 @@ it('asks which to keep when both old addresses have a save', () => {
 
 it('asks before it replaces a save at the new address', () => {
   for (const yes of [true, false]) {
-    const b = browser({}, save('old'), { ...save('here'), 'parallax.save.free': 'free play here' })
+    const b = browser({}, save('old'), { ...save('here'), 'parallax.save.free': 'free play here', 'stay-put-account': '{"user":"ada","saves":{"1":{}}}' })
     const ask = vi.fn(() => yes)
     b.fromStudio(ask)
     expect(ask.mock.calls).toEqual([[SECOND.replace]])
     expect(b.now.getItem('parallax.save')).toBe(yes ? 'old' : 'here')
     expect(b.now.getItem('parallax.save.free')).toBe(yes ? null : 'free play here')
+    // An account that held the one that was here asks before it takes the other.
+    expect(JSON.parse(b.now.getItem('stay-put-account')!)).toEqual({ user: 'ada', ...(!yes && { saves: { 1: {} } }) })
   }
 })
 

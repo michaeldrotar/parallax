@@ -18,6 +18,7 @@ import { Settings } from './settings'
 import { SkyView } from './skyview'
 import { toggleMute } from './keys'
 import { Button, Close, Tabs } from './kit'
+import { notice } from './online'
 import * as I from './icons'
 import { Key, Words } from './key'
 import { GUIDE } from '../data/guide'
@@ -76,12 +77,13 @@ export function Shell() {
     }, 400)
     return () => clearInterval(t)
   }, [s.phase, g])
-  app.host.covered = (!!app.view && app.view !== 'panel') || !!app.away
+  app.host.covered = (!!app.view && app.view !== 'panel') || !!app.away || !!app.ask
   // While playing, the feat that is closest.
   const feat = g.playRate > 1.5 ? g.feats().filter((f) => f.have < f.goal).sort((a, b) => b.have / b.goal - a.have / a.goal)[0] : null
   // In free play, what is still to be earned here.
   const left = g.free ? missing(g, s.phase).slice(0, 3) : []
   if (app.hush) return <Line />
+  const Ask = app.ask?.view
   const sky = () => (
     <button class={`big ${affordable > 0 ? 'ready' : ''}`} onClick={toggleSky}>
       <I.Star /> {s.phase === 1 && g.starCount === 0 ? 'Look up' : 'Star map'}
@@ -110,6 +112,7 @@ export function Shell() {
           )}
           <div class="buffs">
             {app.warn && <span class="bad">{app.warn}</span>}
+            {notice() && <span class="bad">{notice()}</span>}
             {s.crossed && <span>Far side · {num(s.shadow, sci)} shadow</span>}
           </div>
         </div>
@@ -138,11 +141,12 @@ export function Shell() {
       {app.place !== s.phase && !app.sky && <button class="big return" onClick={() => visit(s.phase)}><I.Back /> Back to {info.name}</button>}
       {open && <Panel title={info.name} pages={pages}><SavedTime />{sky()}</Panel>}
       {app.sky && <SkyView />}
-      {app.view === 'journal' && <Journal />}
-      {app.view === 'settings' && <Settings />}
-      {app.view === 'dream' && <Dream />}
-      {app.view === 'guide' && <Guide />}
-      {app.away && <Welcome />}
+      {!Ask && app.view === 'journal' && <Journal />}
+      {!Ask && app.view === 'settings' && <Settings />}
+      {!Ask && app.view === 'dream' && <Dream />}
+      {!Ask && app.view === 'guide' && <Guide />}
+      {app.away && !Ask && <Welcome />}
+      {Ask && <Ask />}
       <Quiet />
       <Line />
       <Hint />
@@ -158,6 +162,9 @@ function Corner({ view, name, hot, icon, fresh }: { view: View; name: string; ho
   return <button class="icon" data-first={view === 'guide' || undefined} onClick={() => show(view)} aria-label={fresh ? `${name}, something new` : name}>{icon}<span>{name}</span><Key k={hot} pad={view === 'settings' ? 'menu' : []} />{fresh && <em>1</em>}</button>
 }
 
+/** The player has worked something in the panel. */
+const moved = () => void app.game.s.moves++
+
 /** What a phase has to build and tend, a page at a time. */
 function Panel({ title, pages, children }: { title: string; pages: Page[]; children: ComponentChildren }) {
   const g = app.game
@@ -169,7 +176,7 @@ function Panel({ title, pages, children }: { title: string; pages: Page[]; child
         <span class="row">{children}<Close /></span>
       </header>
       {pages.length > 1 && <Tabs label={title} at={at.id} go={(id) => { app.pages[g.s.phase] = id; redraw() }} tabs={pages.map((p) => ({ id: p.id, name: p.name, badge: p !== at && p.ready?.(g) }))} />}
-      <div class="body" key={at.id}><at.view /></div>
+      <div class="body" key={at.id} onClickCapture={moved} onInputCapture={moved}><at.view /></div>
     </aside>
   )
 }

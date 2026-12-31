@@ -22,6 +22,7 @@ export const hasSaved = () => app.game.auto && (!!run || app.game.s.saved >= 60)
 /** `by`: the key that is down, or `pointer`. */
 export function hold(by: string) {
   if (run || !hasSaved()) return
+  app.game.s.moves++
   run = { by, began: performance.now(), held: 0, most: Math.max(START, app.game.s.saved / LEAST), speed: START, beat: 0, finds: 0 }
   redraw()
 }
