@@ -1,13 +1,13 @@
 import { defineConfig, type Plugin } from 'vite'
 
-/** Serve /play, /privacy and /admin without a trailing slash, as the website does. */
+/** Serve /play, /privacy, /admin and /moved without a trailing slash, as the website does. */
 const cleanUrls: Plugin = {
   name: 'clean-urls',
   configureServer: (s) => void s.middlewares.use(rewrite),
   configurePreviewServer: (s) => void s.middlewares.use(rewrite),
 }
 function rewrite(req: { url?: string }, _res: unknown, next: () => void) {
-  if (req.url) req.url = req.url.replace(/^\/(play|privacy|admin)(?=$|\?)/, '/$1/')
+  if (req.url) req.url = req.url.replace(/^\/(play|privacy|admin|moved)(?=$|\?)/, '/$1/')
   next()
 }
 
@@ -17,6 +17,6 @@ export default defineConfig({
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 2000,
-    rollupOptions: { input: ['index.html', 'play/index.html', 'privacy/index.html', 'admin/index.html'] },
+    rollupOptions: { input: ['index.html', 'play/index.html', 'privacy/index.html', 'admin/index.html', 'moved/index.html'] },
   },
 })

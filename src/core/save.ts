@@ -120,7 +120,7 @@ export function clear() {
 
 export function revive(json: string): Save {
   const s = JSON.parse(json)
-  if (s?.v !== 1 || typeof s.energy !== 'number' || !s.stars) throw new Error('Not a Parallax save')
+  if (s?.v !== 1 || typeof s.energy !== 'number' || !s.stars) throw new Error('Not a Parallax Ascension save')
   const base = fresh()
   const { hours, ...rest } = s
   // Older saves counted some time away in hours, and have only the counts of the present life.
@@ -132,6 +132,6 @@ const HEAD = 'PARALLAX1.'
 export const encode = (s: Save) => HEAD + btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(s))))
 export function decode(code: string): Save {
   const t = code.trim()
-  if (!t.startsWith(HEAD)) throw new Error('Not a Parallax save')
+  if (!t.startsWith(HEAD)) throw new Error('Not a Parallax Ascension save')
   return revive(new TextDecoder().decode(Uint8Array.from(atob(t.slice(HEAD.length)), (c) => c.charCodeAt(0))))
 }

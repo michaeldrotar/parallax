@@ -215,13 +215,17 @@ async function phones() {
 
 async function preview() {
   const p = await open('phase=7&at=0.8', { width: 1200, height: 630 })
-  await p.addStyleTag({ content: `#ui,#over{display:none}.name{position:fixed;left:64px;bottom:48px;color:#fff;font:600 84px/1 'Fraunces Variable',serif;text-shadow:0 0 40px #000,0 0 90px #000}.name small{display:block;margin-top:14px;font:400 27px 'Outfit Variable',sans-serif}` })
+  await p.addStyleTag({ content: `#ui,#over{display:none}.name{position:fixed;left:64px;bottom:48px;color:#fff;font:600 84px/1 'Fraunces Variable',serif;text-shadow:0 0 40px #000,0 0 90px #000}.name img{display:block;width:132px;margin-bottom:30px;border-radius:29px;box-shadow:0 0 50px #000}.name small{display:block;margin-top:14px;font:400 27px 'Outfit Variable',sans-serif}` })
   await p.evaluate(() => {
-    const set = () => ((window as any).px.host.free = { left: 420, top: 10, right: 1190, bottom: 620 })
-    setInterval(set, 16)
-    document.body.insertAdjacentHTML('beforeend', '<div class="name">Parallax<small>An idle game that starts in the dark</small></div>')
+    const { px, deal } = window as any
+    for (let i = 0; i < 240; i++) {
+      px.host.free = { left: 420, top: 10, right: 1190, bottom: 620 }
+      deal(i)
+      px.step(1 / 60)
+    }
+    document.body.insertAdjacentHTML('beforeend', '<div class="name"><img src="/apple-touch-icon.png" alt="">Parallax<br>Ascension<small>An idle game that starts in the dark</small></div>')
   })
-  await p.waitForTimeout(4000)
+  await p.waitForFunction('document.fonts.status === "loaded" && document.querySelector(".name img").complete')
   await p.screenshot({ path: `${OUT}preview.jpg`, quality: 84 })
   await p.context().close()
   console.log('preview')

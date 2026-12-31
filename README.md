@@ -1,4 +1,4 @@
-# Parallax
+# Parallax Ascension
 
 An idle incremental game with real active play. It starts as a paddle and a ball in the dark and travels deep into a rich, vibrant universe. Each of its ten phases plays like a new game and builds on the ones before it. It runs in the browser on desktop and phone, and saves up the time it is closed for the player to spend.
 
@@ -9,7 +9,7 @@ npm install
 npm run dev    # http://localhost:5291, and /play for the game
 ```
 
-`npm run build` writes the front page and the game to `dist`. `npm start` previews that build at the local address above. [stay-put-games](https://github.com/michaeldrotar/stay-put-games#publishing) publishes `main` to [parallax.stayputgames.com](https://parallax.stayputgames.com) every night.
+`npm run build` writes the front page and the game to `dist`. `npm start` previews that build at the local address above. [stay-put-games](https://github.com/michaeldrotar/stay-put-games#publishing) publishes `main` to [parallaxascension.stayputgames.com](https://parallaxascension.stayputgames.com) every night.
 
 ## Preview any moment
 
@@ -93,7 +93,9 @@ The game adds these events through [`src/core/report.ts`](src/core/report.ts). E
 
 ## Saves
 
-One save in the browser's local storage. Settings has a code to back it up or move it to another device. Free play is kept beside it. Saves from the game’s old address, michaeldrotar.com/parallax, arrive through [`src/moved.ts`](src/moved.ts).
+One save in the browser's local storage. Settings has a code to back it up or move it to another device. Free play is kept beside it.
+
+The game has been at michaeldrotar.com/parallax and then at parallax.stayputgames.com. Old links still work and bring the save along, one address at a time. [`vercel.json`](vercel.json) answers parallax.stayputgames.com with [`moved/index.html`](moved/index.html), which sends the player on, and every page here takes in what it sends. Players who come straight to `/play` here are sent there and back once, before their first game. The rules are in [`src/moved.ts`](src/moved.ts).
 
 Only one window plays at a time, so that a save cannot earn twice ([`src/ui/seat.ts`](src/ui/seat.ts)). Any other runs nothing until the first closes or the player chooses to play there, and only then reads the save. Previews with `?dev` are exempt.
 

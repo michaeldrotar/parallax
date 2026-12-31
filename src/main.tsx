@@ -1,4 +1,4 @@
-import './moved'
+import './arrive'
 import '@fontsource-variable/outfit'
 import '@fontsource-variable/fraunces'
 import { render } from 'preact'
@@ -24,6 +24,9 @@ import './ui/style.css'
 
 const q = new URLSearchParams(location.search)
 
+// Not in the page itself, because arrive.ts may leave at once, and that isn't a visit.
+document.head.append(Object.assign(document.createElement('script'), { src: 'https://www.stayputgames.com/count.js' }))
+
 function start() {
   const ui = document.getElementById('ui')!
   let gfx: Gfx
@@ -31,7 +34,7 @@ function start() {
     gfx = new Gfx(document.getElementById('view') as HTMLCanvasElement, document.getElementById('over') as HTMLCanvasElement)
   } catch {
     report('game_error', { error: 'No graphics' })
-    ui.innerHTML = '<p style="position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:2rem">Parallax couldn’t start. Check that WebGL 2 is enabled or try another browser.</p>'
+    ui.innerHTML = '<p style="position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:2rem">Parallax Ascension couldn’t start. Check that WebGL 2 is enabled or try another browser.</p>'
     return
   }
   const saved = load()

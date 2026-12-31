@@ -1,4 +1,4 @@
-Constellation figures and star names in Parallax are derived from d3-celestial
+Constellation figures and star names in Parallax Ascension are derived from d3-celestial
 (https://github.com/ofrohn/d3-celestial), under this licence:
 
 Copyright (c) 2015, Olaf Frohn
@@ -16,7 +16,7 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 
 --------------------------------------------------------------------------------
 
-Power icons in Parallax are from Lucide (https://lucide.dev), under this licence:
+Power icons in Parallax Ascension are from Lucide (https://lucide.dev), under this licence:
 
 ISC License
 
@@ -64,7 +64,7 @@ SOFTWARE.
 
 --------------------------------------------------------------------------------
 
-The interface of Parallax is built with Preact (https://preactjs.com), under this
+The interface of Parallax Ascension is built with Preact (https://preactjs.com), under this
 licence:
 
 The MIT License (MIT)
@@ -91,7 +91,7 @@ SOFTWARE.
 
 --------------------------------------------------------------------------------
 
-The Fraunces font in Parallax is under this licence:
+The Fraunces font in Parallax Ascension is under this licence:
 
 Copyright 2018 The Fraunces Project Authors (https://github.com/undercasetype/Fraunces)
 
@@ -189,7 +189,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 --------------------------------------------------------------------------------
 
-The Outfit font in Parallax is under this licence:
+The Outfit font in Parallax Ascension is under this licence:
 
 Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts)
 
@@ -287,7 +287,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 --------------------------------------------------------------------------------
 
-The pages of Parallax include a small script from Vite (https://vite.dev) that
+The pages of Parallax Ascension include a small script from Vite (https://vite.dev) that
 loads their code, under this licence:
 
 MIT License

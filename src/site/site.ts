@@ -1,4 +1,4 @@
-import '../moved'
+import '../arrive'
 
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches
 
