@@ -6,7 +6,7 @@ import { goHome } from './director'
 import { hasSaved, hold } from './saved'
 import { skyKey } from './skyview'
 
-const awake = () => app.game.free || app.game.s.phase > 1 || (app.game.s.count.hits ?? 0) >= 2
+export const awake = () => app.game.free || app.game.s.phase > 1 || (app.game.s.count.hits ?? 0) >= 2
 
 /** Silence everything, or bring it back. */
 export function toggleMute() {
@@ -26,15 +26,26 @@ export const HOTKEYS: { code: string; key: string; name: string; on: () => boole
   { code: 'KeyH', key: 'H', name: 'Help', on: awake, go: () => show('guide') },
 ]
 
+/** Go to the place that a key stands for, if it is there now. */
+export function go(code: string) {
+  const hot = HOTKEYS.find((h) => h.code === code)
+  if (!app.away && hot?.on()) hot.go()
+}
+
 /** Every control that keys can reach. Tabs and the way out have keys of their own. */
 const CONTROLS = ':is(button:not(:disabled), a[href], input, select, textarea, [tabindex="0"]):not([data-skip])'
-const reach = (root: Element) => [...root.querySelectorAll<HTMLElement>(CONTROLS)].filter((e) => e.getClientRects().length)
+export const reach = (root: Element) => [...root.querySelectorAll<HTMLElement>(CONTROLS)].filter((e) => e.getClientRects().length)
 
 /** What keys move around in: a dialog, or else the open panel. */
-const place = () => document.querySelector('.modal') ?? (app.sky ? null : document.querySelector('.panel'))
+export const place = () => document.querySelector('.modal') ?? (app.sky ? null : document.querySelector('.panel'))
 /** Where the player was, so that the keys go on from there after a click. */
-let last: Element | null = null
+export let last: Element | null = null
 addEventListener('focusin', (e) => (last = e.target as Element))
+
+/** Where to begin among these: at what is in use, or what is marked as first, or else at the top. */
+export const start = (all: HTMLElement[]) => all.find((e) => e.matches('[aria-pressed="true"], [data-first], [data-first] *')) ?? all[0]
+/** Give a key to the page that has keys of its own. Returns true if it was used. */
+export const pageKey = (e: KeyboardEvent) => !!app.pageKeys?.(e)
 
 /** Start at the top of whatever has just been opened. */
 function begin() {
@@ -42,8 +53,7 @@ function begin() {
   setTimeout(() => {
     const root = place()?.querySelector('.body')
     if (app.pageKeys || !root) return
-    const all = reach(root)
-    ;(all.find((e) => e.matches('[aria-pressed="true"], [data-first]')) ?? all[0])?.focus()
+    start(reach(root))?.focus()
     root.scrollTop = 0
   }, 40)
 }
@@ -51,7 +61,7 @@ function begin() {
 const WAY: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }
 
 /** To the next tab, going round at the ends unless told not to. */
-function turn(root: ParentNode, by: number, round = true) {
+export function turn(root: ParentNode, by: number, round = true) {
   const tabs = [...root.querySelectorAll<HTMLElement>('[role="tab"]')]
   const at = tabs.findIndex((e) => e.ariaSelected === 'true')
   const to = tabs[round ? (at + by + tabs.length) % tabs.length : at + by]
@@ -61,12 +71,26 @@ function turn(root: ParentNode, by: number, round = true) {
 }
 
 /** Move to the nearest control that way. Sideways, where there is none, to the next tab. */
-function step(root: Element, [dx, dy]: [number, number]) {
+export function step(root: Element, [dx, dy]: [number, number]) {
   const body = root.querySelector('.body') ?? root
   const all = reach(body)
-  const from = all.find((e) => e === document.activeElement) ?? all.find((e) => e === last)
+  // Also from a button that has just run out of something to spend.
+  const from = all.find((e) => e === document.activeElement) ?? (last && body.contains(last) && last.getClientRects().length ? last : null)
   if (dx && !from) return turn(root, dx, false)
   if (!from) return all.length && all[0].getBoundingClientRect().top < body.getBoundingClientRect().bottom ? all[0].focus() : body.scrollBy({ top: dy * 160 })
+  const best = nearest(all, from, [dx, dy])
+  if (!best && dx) return from.closest('[role="group"]') ? undefined : turn(root, dx, false)
+  // Read on past whatever has nothing to press, instead of jumping over it.
+  const view = body.getBoundingClientRect()
+  const to = best?.getBoundingClientRect()
+  if (!best || !to || to.top > view.bottom + 60 || to.bottom < view.top - 60) return body.scrollBy({ top: dy * 160 })
+  best.focus()
+  best.scrollIntoView({ block: 'nearest' })
+}
+
+/** The nearest of these that way. */
+export function nearest(all: HTMLElement[], from: Element | null, [dx, dy]: [number, number]): HTMLElement | null {
+  if (!from) return all[0] ?? null
   const a = from.getBoundingClientRect()
   let best: HTMLElement | null = null
   let low = Infinity
@@ -77,7 +101,9 @@ function step(root: Element, [dx, dy]: [number, number]) {
     const y = (b.top + b.bottom - a.top - a.bottom) / 2
     const along = x * dx + y * dy
     // Controls that overlap across the way count as straight ahead.
-    const aside = dx ? Math.max(0, Math.max(a.top, b.top) - Math.min(a.bottom, b.bottom)) + Math.abs(y) * 0.3 : Math.max(0, Math.max(a.left, b.left) - Math.min(a.right, b.right)) + Math.abs(x) * 0.3
+    const gap = dx ? Math.max(a.top, b.top) - Math.min(a.bottom, b.bottom) : Math.max(a.left, b.left) - Math.min(a.right, b.right)
+    const off = Math.abs(dx ? y : x)
+    const aside = gap > 0 ? gap + off * 0.3 : off * 0.05
     if (along < 4 || (dx && aside > along)) continue
     const cost = along + aside * 2.5
     if (cost < low) {
@@ -85,13 +111,20 @@ function step(root: Element, [dx, dy]: [number, number]) {
       best = e
     }
   }
-  if (!best && dx) return from.closest('[role="group"]') ? undefined : turn(root, dx, false)
-  // Read on past whatever has nothing to press, instead of jumping over it.
-  const view = body.getBoundingClientRect()
-  const to = best?.getBoundingClientRect()
-  if (!best || !to || to.top > view.bottom + 60 || to.bottom < view.top - 60) return body.scrollBy({ top: dy * 160 })
-  best.focus()
-  best.scrollIntoView({ block: 'nearest' })
+  return best
+}
+
+/** Close whatever is open, or step back in it. Returns false if there is nothing to close. */
+export function back(): boolean {
+  if (app.away) return (app.away = null), redraw(), true
+  if (app.view && app.view !== 'panel') return show(null), true
+  if (app.sky) return skyKey(new KeyboardEvent('keydown', { code: 'Escape' })) || (toggleSky(), true)
+  if (app.view) return show(null), true
+  return false
+}
+export function openSettings() {
+  show('settings')
+  begin()
 }
 
 /** Returns true if the key was used. */
@@ -104,16 +137,12 @@ export function press(e: KeyboardEvent): boolean {
   const focused = el !== document.body && el.matches?.(':focus-visible')
   if (key === 'menu') {
     if (typing) return el.blur(), true
-    if (app.away) return (app.away = null), redraw(), true
-    if (modal) return show(null), true
-    if (app.sky) return skyKey(e) || (toggleSky(), true)
-    if (app.view) return show(null), true
+    if (back()) return true
     if (focused) return el.blur(), true
     if (app.host.key(e.code, true)) return true
     // With nothing to close, it opens the settings.
     if (app.hush || !awake()) return false
-    show('settings')
-    begin()
+    openSettings()
     return true
   }
   // Held down, it must not go on to open what it has just closed.
@@ -137,7 +166,7 @@ export function press(e: KeyboardEvent): boolean {
   if (root) {
     const native = el instanceof HTMLSelectElement || (way?.[0] && el instanceof HTMLInputElement && el.type === 'range')
     if (native && way) return false
-    if (!modal && app.pageKeys?.(e)) return true
+    if (!modal && pageKey(e)) return true
     if (way) return step(root, way), true
     if (e.code === 'Enter' && modal && !focused) return modal.querySelector<HTMLElement>('.btn.main')?.click(), true
     if (e.code === 'Enter' && !focused && last && reach(root).includes(last as HTMLElement)) return (last as HTMLElement).focus(), true

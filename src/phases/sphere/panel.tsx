@@ -127,14 +127,14 @@ function Shell() {
         {R > 3 && <Button kind="quiet" onClick={() => setNear(!near)}>{near ? 'Whole shell' : 'Closer'}</Button>}
       </div>
 
-      {pick < 0 && <p class="note">Tap a cell to build. Red edges mean the panel is hot and produces less.</p>}
+      {pick < 0 && <p class="note">Choose a cell to build. Red edges mean the panel is hot and produces less.</p>}
 
       {pick >= 0 && (
         <div class="sphere-tray" ref={tray}>
           <div class="row">
             <div class="grow">
               <b>{here ? KINDS[here].name : 'Empty cell'}</b>
-              <div class="sphere-small">{move_ ? 'Tap a destination. Numbers show the change in output.' : describe(here, glow.ease[pick], glow.light[pick])}</div>
+              <div class="sphere-small">{move_ ? 'Choose a destination. Numbers show the change in output.' : describe(here, glow.ease[pick], glow.light[pick])}</div>
             </div>
             {here && <Button onClick={() => setMoving(!moving)}>{moving ? 'Cancel' : 'Move'}</Button>}
             {here && !moving && <Button label="Remove panel" title={g.free ? undefined : `Gives back ${num(-swapCost(g, l, pick, null), sci)} lattice`} onClick={() => { build(g, l, pick, null); done() }}>Remove</Button>}

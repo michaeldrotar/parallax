@@ -17,7 +17,26 @@ Add `?dev` to the game's address for a bar that jumps between phases, or go stra
 
 ## Controls
 
-Mouse, touch and keyboard can each do everything. Arrow keys or WASD play the scene; Enter or Space presses. `E` opens the star map, `R` the build panel, `J` the journal, `M` mutes everything, and `H` opens the guide, which lists the rest. Wherever there are tabs, Tab and Shift+Tab move between them like a controller's shoulder buttons, the arrow keys move inside one, and Escape closes or goes back. With nothing to close, Escape opens the settings. On the rings of The Loop and The Reactor, left and right go round, up and down move through the choices, and number keys pick one at once. In the star map, up and down move through a list, left and right change tabs, Enter lights the selected star or uses the selected power, and WASD moves over the map. Clicking a star on the map selects it. In the first three phases the paddle follows the mouse, which Settings can turn off.
+Mouse, touch, keyboard and controller can each do everything, and the hints on the screen follow whichever was used last. Arrow keys or WASD play the scene; Enter or Space presses. `E` opens the star map, `R` the build panel, `J` the journal, `M` mutes everything, and `H` opens the guide, which lists the rest. Wherever there are tabs, Tab and Shift+Tab move between them like a controller's shoulder buttons, the arrow keys move inside one, and Escape closes or goes back. With nothing to close, Escape opens the settings. On the rings of The Loop and The Reactor, left and right go round, up and down move through the choices, and number keys pick one at once. In the star map, up and down move through a list, left and right change tabs, Enter lights the selected star or uses the selected power, and WASD moves over the map. Clicking a star on the map selects it. In the first three phases the paddle follows the mouse, which Settings can turn off.
+
+On a controller, by its Xbox names:
+
+| Button | What it does |
+| --- | --- |
+| Left stick | Play the scene; on the star map, go from star to star |
+| D-pad | Play the scene; in a panel or list, move through it |
+| A | The scene's action; confirm in menus |
+| B | Cancel; back in menus |
+| X | Open the build panel; swap on the reactor's ring |
+| Y | Open the star map |
+| LB, RB | Previous and next tab |
+| LT | Hold to speed up time |
+| RT | The scene's action while a panel is open |
+| Right stick | Scroll; zoom the star map |
+| View | Go to the other buttons on the screen, such as Help and Journal |
+| Menu | Settings, where the sound can be muted |
+
+In menus, Nintendo controllers confirm with A on the right and go back with B at the bottom. While playing, every controller has the scene's action at the bottom. `src/ui/face.ts` decides which of these a press means, and `src/ui/pad.ts` turns the buttons into what the keys do.
 
 ## Phases
 

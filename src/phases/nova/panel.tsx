@@ -115,7 +115,7 @@ function Waves() {
           <div class="nova-tried">
             {n.tried.slice(-4).map((t) => <div><Dots mix={t.mix} /><span class={t.hit === PARTS ? 'good' : ''}>{t.hit} of 6 right</span></div>)}
           </div>
-        ) : <p class="note">{n.lv >= BLOOM[2] ? 'One part of the mix changed when it bloomed.' : 'Tap a part to change it. When your wave lands, you’ll see how many parts matched.'}</p>}
+        ) : <p class="note">{n.lv >= BLOOM[2] ? 'One part of the mix changed when it bloomed.' : 'Choose a part to change it. When your wave lands, you’ll see how many parts matched.'}</p>}
         <div class="nova-len" role="group" aria-label="Length">
           {LENGTHS.map((x, i) => (
             <button type="button" class={`btn ${i === draft.len ? 'on' : ''}`} aria-pressed={i === draft.len} onClick={() => { draft.len = i; redraw() }}>{x.name}<small>{time(waveTime(g, l, i))}</small></button>

@@ -18,6 +18,7 @@ video, img { display: block; max-width: 100%; height: auto; background: #04050c;
 :focus-visible { outline: 2px solid #9fc3ff; outline-offset: 4px; border-radius: 6px; }
 
 .play { display: inline-grid; place-items: center; min-width: 168px; min-height: 60px; padding: 0 36px; border-radius: 30px; background: #eef2ff; color: #05060f; font-weight: 500; font-size: 20px; text-decoration: none; box-shadow: 0 0 60px rgba(150, 185, 255, 0.35); transition: box-shadow 0.3s, background 0.3s; }
+.play:has(.sign) { display: inline-flex; align-items: center; justify-content: center; gap: 12px; }
 .play:hover { background: #fff; box-shadow: 0 0 90px rgba(170, 200, 255, 0.65); }
 
 .hero { position: relative; min-height: min(100svh - 32px, 980px); display: grid; align-items: end; overflow: hidden; }

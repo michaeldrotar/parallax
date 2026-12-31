@@ -12,6 +12,7 @@ import { PHASES } from '../scenes/scene'
 import { app, redraw, useLive, wide, zoom } from './app'
 import { toast } from './director'
 import * as I from './icons'
+import { Key } from './key'
 import { Button } from './kit'
 import { outline } from './outline'
 import { SavedTime } from './saved'
@@ -133,17 +134,21 @@ function close() {
   app.sky = false
   redraw()
 }
+/** Tie the waiting constellation to this one. Returns false if none is waiting. */
+function knot(p: Pick): boolean {
+  if (!ui.tie || (p.kind !== 'star' && p.kind !== 'con')) return false
+  const to = p.kind === 'star' ? p.con : p.id
+  const why = app.game.filamentBlock(ui.tie, to)
+  if (why) toast('Can’t tie these together', why)
+  else app.game.tie(ui.tie, to)
+  ui.tie = null
+  redraw()
+  return true
+}
 /** Select something. From the list or by keys, the map goes there too. */
 function choose(p: Pick | null, onMap = false) {
   const g = app.game
   const m = skyMap()
-  if (ui.tie && (p?.kind === 'star' || p?.kind === 'con')) {
-    const to = p.kind === 'star' ? p.con : p.id
-    const why = g.filamentBlock(ui.tie, to)
-    if (why) toast('Can’t tie these together', why)
-    else g.tie(ui.tie, to)
-    ui.tie = null
-  }
   // A new power has been seen once the player moves on from it.
   const was = power(m.picked)
   if (was && !same(p, m.picked)) g.see([was])
@@ -258,6 +263,7 @@ function act(p: Pick | null): Act | null {
 function press(repeat = false) {
   const p = skyMap().picked
   if (!p) return choose(first())
+  if (knot(p)) return
   const a = act(p)
   if (!a && p.kind === 'con') return unfold(p.id)
   // Holding or hammering the key lights star after star, but the rest deserves a moment.
@@ -324,11 +330,14 @@ export function SkyView() {
     m.onHover = redraw
     m.onTap = (p) => {
       // A second tap does what the button does, without leaving the map.
-      if (!same(p, m.picked) || !act(p)?.can) return choose(p, true)
+      if (knot(p) || !same(p, m.picked) || !act(p)?.can) return choose(p, true)
       ui.onMap = true
       press()
     }
-    m.onMark = (p) => choose(p)
+    m.onMark = (p) => {
+      knot(p)
+      choose(p)
+    }
     app.host.overlay = m
     m.open()
     // At the top of the stars, unless it was the powers that were asked for, or something on the map is still selected.
@@ -345,7 +354,7 @@ export function SkyView() {
   return (
     <div class="sky">
       <header class="sky-top">
-        <Button kind="quiet" onClick={close} label="Back to the game" title="Back (E)"><I.Back /></Button>
+        <Button kind="quiet" onClick={close} label="Back to the game" title="Back (E)"><I.Back /> <Key pad="back" /></Button>
         <div>
           {g.free ? <b>Free play</b> : <>
           <b class="price">{num(s.energy, s.settings.sci)}</b>
@@ -354,12 +363,13 @@ export function SkyView() {
         </div>
       </header>
       <div class="sky-zoom">
+        <Key pad="rightStick" />
         <Button kind="quiet" onClick={() => m.nearer(1 / 1.4)} label="Zoom out" title="Zoom out (−)"><I.Minus /></Button>
         <Button kind="quiet" onClick={() => m.nearer(1.4)} label="Zoom in" title="Zoom in (+)"><I.Plus /></Button>
         <Button kind="quiet" onClick={() => m.frame()} label="Show everything within reach" title="Show everything within reach (0)"><I.Fit /></Button>
       </div>
-      {list ? <Menu pick={pick} /> : <p class="hint sky-hint">Touch the light.</p>}
-      {ui.tie && <p class="hint sky-hint">Tie a finished constellation to {SKY[ui.tie].name}. <Button kind="quiet" onClick={() => { ui.tie = null; redraw() }}>Cancel</Button></p>}
+      {list ? <Menu pick={pick} /> : <p class="hint sky-hint"><Key pad="confirm" /> Touch the light.</p>}
+      {ui.tie && <p class="hint sky-hint"><Key pad="confirm" /> Tie a finished constellation to {SKY[ui.tie].name}. <Button kind="quiet" onClick={() => { ui.tie = null; redraw() }}>Cancel <Key pad="back" /></Button></p>}
       {m.hover && <Tip {...m.hover} />}
     </div>
   )
@@ -384,7 +394,7 @@ function Menu({ pick }: { pick: Pick | null }) {
               {waiting(id) > 0 && <em>{waiting(id)}</em>}
             </button>
           ))}
-          <kbd>Tab</kbd>
+          <Key k="Tab" pad={['leftShoulder', 'rightShoulder']} />
         </div>
       )}
       <div class="menu-body" key={ui.tab}>
@@ -397,13 +407,13 @@ function Menu({ pick }: { pick: Pick | null }) {
         ))}
       </div>
       <footer>
-        {more.length > 0 && <div class="wrap">{more}</div>}
+        {more.length > 0 && <div class="wrap"><Key pad="view" />{more}</div>}
         <div class="menu-act">
           {/* It stays where it is, so that one star after another can be lit without moving the mouse. */}
           <button type="button" class="btn main" disabled={!a?.can} onClick={() => { ui.onMap = false; press() }}>
             <span>{a ? a.name : pick?.kind === 'power' ? 'In use' : pick?.kind === 'twin' ? 'Just a star to look at' : pick ? 'Lit' : 'Nothing selected'}</span>
             {a?.price && <b>{a.price}</b>}
-            {a && <kbd>Enter</kbd>}
+            {a && <Key k="Enter" pad="confirm" />}
           </button>
           <SavedTime />
         </div>
@@ -464,6 +474,7 @@ function Row({ p, on }: { p: Pick; on: boolean }) {
       if (!a || g.free) end = <Fold on={ui.open === p.id} />
   }
   const click = () => {
+    knot(p)
     choose(p)
     if (p.kind === 'con' && (!a || g.free)) unfold(p.id)
     else if (g.free) press()

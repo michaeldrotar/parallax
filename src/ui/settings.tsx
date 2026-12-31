@@ -5,6 +5,7 @@ import { clear, decode, encode, store } from '../core/save'
 import { loud, muteOne, setLevel, type Channel } from '../audio/mute'
 import { app, hear, redraw } from './app'
 import * as I from './icons'
+import { Key } from './key'
 import { toggleMute } from './keys'
 import { Button, Dialog, Slider } from './kit'
 
@@ -26,7 +27,7 @@ export function Settings() {
   const channel = (k: Channel, name: string, On: () => ComponentChildren, Off: () => ComponentChildren) => {
     const on = loud(set, k) > 0
     return (
-      <div class="volume">
+      <div class="volume" data-first={k === 'sound' || undefined}>
         <Button kind="quiet" on={on} label={`${name}, on or off`} title={`${on ? 'Mute' : 'Unmute'} ${name.toLowerCase()}`} onClick={() => { muteOne(set, k); change() }}>{on ? <On /> : <Off />}</Button>
         <Slider label={`${name}, how loud`} value={on ? set[k] : 0} onInput={(v) => { setLevel(set, k, v); change() }} />
       </div>
@@ -46,7 +47,7 @@ export function Settings() {
     <Dialog title="Settings">
         {channel('sound', 'Sounds', I.Sound, I.Mute)}
         {channel('music', 'Music', I.Music, I.NoMusic)}
-        <Button on={set.mute} onClick={toggleMute}>{set.mute ? 'Unmute' : 'Mute everything'} <kbd>M</kbd></Button>
+        <Button on={set.mute} onClick={toggleMute}>{set.mute ? 'Unmute' : 'Mute everything'} <Key k="M" /></Button>
         {check(soundBehind(), () => soundBehind(!soundBehind()), 'Play sound in background', 'Keeps the sound on while you use another window.')}
         {check(!set.keys, () => { set.keys = !set.keys }, 'Paddle follows the mouse', 'Only matters early in the game, before your paddle plays by itself.')}
         {toggle('calm', 'Less motion', 'Less shaking and softer flashes')}

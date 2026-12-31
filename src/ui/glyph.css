@@ -1,0 +1,15 @@
+/* What is on the buttons of a controller, as `stubworks/look` draws it. */
+.sign { display: inline-flex; vertical-align: -0.4em; }
+.sign:has(.word) { vertical-align: baseline; }
+.sign + .sign { margin-left: 3px; }
+.glyph { width: 1.6em; height: 1.6em; flex: none; fill: none; stroke: #8d97bd; stroke-width: 1.4; }
+.glyph .key { fill: #10162c; stroke: #5d6a94; }
+.glyph .rim { stroke: #5d6a94; }
+.glyph .cross { fill: #cdd6f5; stroke: #cdd6f5; }
+.glyph .on { fill: #fff; stroke: #fff; }
+.glyph :is(path, g):not(.key, .cross) { stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.glyph path:not(.key, .cross, g *) { stroke: #fff; stroke-width: 1.8; }
+.glyph .bold { stroke-width: 2.8 !important; }
+.glyph text { stroke: none; font: 700 15px 'Outfit Variable', system-ui, sans-serif; text-anchor: middle; }
+.glyph .small { font-size: 10px; }
+.glyph.word { width: auto; height: auto; padding: 0 7px; border: 1px solid #5d6a94; border-radius: 9px; background: #10162c; color: #fff; font: 600 12px/18px 'Outfit Variable', system-ui, sans-serif; }

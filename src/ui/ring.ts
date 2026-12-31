@@ -39,7 +39,7 @@ export function useRing<K>(name: string, n: number, have: K[], fitted: (i: numbe
   // Kept in sight for the keys. A finger finds its own way.
   const drawn = useRef(false)
   useEffect(() => {
-    if (drawn.current && app.keyed) document.querySelector('.ring-mark')?.scrollIntoView({ block: 'nearest' })
+    if (drawn.current && (app.keyed || app.pad !== null)) document.querySelector('.ring-mark')?.scrollIntoView({ block: 'nearest' })
     drawn.current = true
   }, [marked, at])
   return { at, open, put, marked }

@@ -3,6 +3,7 @@ import { clock, time } from '../core/format'
 import { app, redraw } from './app'
 import { toast } from './director'
 import * as I from './icons'
+import { Key } from './key'
 
 /** Seconds of saved time per second when the hold begins. It doubles with every second held. */
 const START = 20
@@ -88,7 +89,7 @@ export function SavedTime() {
       onPointerDown={(e) => e.button === 0 && hold('pointer')} onContextMenu={(e) => e.preventDefault()}
       onKeyDown={(e) => { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); hold(e.code) } }}
     >
-      <I.Forward /> {innerWidth < 900 ? left.split(' ')[0] : left} <kbd>T</kbd>
+      <I.Forward /> {innerWidth < 900 ? left.split(' ')[0] : left} <Key k="T" pad="leftTrigger" />
     </button>
   )
 }
