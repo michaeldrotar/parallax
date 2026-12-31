@@ -1,6 +1,22 @@
 import '../arrive'
+import { lookOf } from 'stubworks/look'
+import { buttonsOf } from 'stubworks/pad'
+import '../ui/glyph.css'
+import { lone } from '../ui/lone'
 
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+
+// With a controller, the button on “Play” starts the game, and either stick moves down the page.
+lone(
+  () => location.assign('/play'),
+  (id) => {
+    for (const a of document.querySelectorAll('.play')) a.innerHTML = `Play <span class="sign">${lookOf(id)[buttonsOf(id).confirm].picture}</span>`
+  },
+  ({ gamepad: { axes } }) => {
+    const y = [axes[1], axes[3]].find((v) => Math.abs(v) > 0.25)
+    if (y) scrollBy({ top: y * 22, behavior: 'instant' })
+  },
+)
 
 // Videos load and play only while they can be seen.
 const watch = new IntersectionObserver(

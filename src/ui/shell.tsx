@@ -19,6 +19,8 @@ import { SkyView } from './skyview'
 import { toggleMute } from './keys'
 import { Button, Close, Tabs } from './kit'
 import * as I from './icons'
+import { Key, Words } from './key'
+import { GUIDE } from '../data/guide'
 
 /** Keep the scene clear of whatever is docked over it. */
 function useFree(panel: boolean) {
@@ -84,11 +86,11 @@ export function Shell() {
     <button class={`big ${affordable > 0 ? 'ready' : ''}`} onClick={toggleSky}>
       <I.Star /> {s.phase === 1 && g.starCount === 0 ? 'Look up' : 'Star map'}
       {affordable > 0 && <em>{affordable}</em>}
-      <kbd>E</kbd>
+      <Key k="E" pad="top" />
     </button>
   )
   return (
-    <div class={`shell ${app.keyed ? 'keyed' : ''} ${app.sky ? 'in-sky' : performance.now() < app.quiet ? 'quiet' : ''}`} style={{ '--tint': rgbCss(info.tint) }}>
+    <div class={`shell ${app.keyed || app.pad !== null ? 'keyed' : ''} ${app.pad !== null ? 'padded' : ''} ${app.sky ? 'in-sky' : performance.now() < app.quiet ? 'quiet' : ''}`} style={{ '--tint': rgbCss(info.tint) }}>
       {g.free && <div class="hud"><h2>{info.name}</h2><div class="sub">Free play</div>
         {left.map((f) => <div class="sub feat-now" key={f.id}><I.Star /> {f.text}{f.goal > 1 && ` · ${num(f.have(g))}`}</div>)}
       </div>}
@@ -114,6 +116,7 @@ export function Shell() {
       )}
       {awake && (
         <nav class="corner">
+          <Key pad="view" />
           {s.cycle > 1 && <Corner view="dream" name="Dream" hot="N" icon={<I.Moon />} />}
           <Corner view="guide" name="Help" hot="H" icon={<I.Help />} />
           <Corner view="journal" name="Journal" hot="J" icon={<I.Book />} fresh={newPlaces()} />
@@ -123,11 +126,11 @@ export function Shell() {
       {!app.sky && (
         <nav class="dock">
           {(g.conOpen('Lyr') || s.phase > 1) && sky()}
-          {pages.length > 0 && <button class={`big ${open ? 'on' : ''}`} aria-expanded={open} onClick={() => show('panel')}><I.Ring /> {info.panelName} <kbd>R</kbd></button>}
+          {pages.length > 0 && <button class={`big ${open ? 'on' : ''}`} aria-expanded={open} onClick={() => show('panel')}><I.Ring /> {info.panelName} <Key k="R" pad={open ? [] : 'left'} /></button>}
           <SavedTime />
           {g.home && (
             <button class="big" onClick={goHome} title={`Back to ${PHASES[g.home.phase].name} (B)`}>
-              <I.Back /> {innerWidth < 900 ? 'Back' : <span>Back to {PHASES[g.home.phase].name}{waited >= BRIEF && <small>{time(waited)} saved</small>}</span>} <kbd>B</kbd>
+              <I.Back /> {innerWidth < 900 ? 'Back' : <span>Back to {PHASES[g.home.phase].name}{waited >= BRIEF && <small>{time(waited)} saved</small>}</span>} <Key k="B" />
             </button>
           )}
         </nav>
@@ -152,7 +155,7 @@ export function Shell() {
 
 /** A corner button: what it opens, in a word, and its key. */
 function Corner({ view, name, hot, icon, fresh }: { view: View; name: string; hot: string; icon: ComponentChildren; fresh?: boolean }) {
-  return <button class="icon" onClick={() => show(view)} aria-label={fresh ? `${name}, something new` : name}>{icon}<span>{name}</span><kbd>{hot}</kbd>{fresh && <em>1</em>}</button>
+  return <button class="icon" data-first={view === 'guide' || undefined} onClick={() => show(view)} aria-label={fresh ? `${name}, something new` : name}>{icon}<span>{name}</span><Key k={hot} pad={view === 'settings' ? 'menu' : []} />{fresh && <em>1</em>}</button>
 }
 
 /** What a phase has to build and tend, a page at a time. */
@@ -186,7 +189,7 @@ const gateReady = () => {
 
 /** Says why nothing can be heard, until the browser allows it. Any click or key does. */
 function Quiet() {
-  if (app.game.own.settings.mute) return <button class={`mute ${app.sky ? 'low' : ''}`} onClick={toggleMute}><I.Mute /> Muted <kbd>M</kbd></button>
+  if (app.game.own.settings.mute) return <button class={`mute ${app.sky ? 'low' : ''}`} onClick={toggleMute}><I.Mute /> Muted <Key k="M" /></button>
   if (performance.now() < 1500 || !app.sound.blocked) return null
   return <button class={`mute ${app.sky ? 'low' : ''}`}><I.Mute /> {matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click'} for sound</button>
 }
@@ -208,12 +211,13 @@ function Hint() {
     const t = setTimeout(() => { s.count[key] = need + 1; setSeen(app.place) }, 9000)
     return () => clearTimeout(t)
   }, [app.place, !!hint])
+  const text = app.pad === null ? hint : <Words text={GUIDE[app.place].pad} />
   // Shown on arrival, and again whenever the player seems to be wondering.
   if (app.host.speed > 1) return null
   const lost = app.host.idle > 14 && app.host.idle < 45
-  if (lost && hint && !app.sky && !app.view && !app.line && app.game.playRate < 1) return <p class="hint">{hint}</p>
+  if (lost && hint && !app.sky && !app.view && !app.line && app.game.playRate < 1) return <p class="hint">{text}</p>
   if (app.sky || app.view || need >= 3 || !hint || app.line || seen === app.place) return null
-  return <p class="hint">{hint}</p>
+  return <p class="hint">{text}</p>
 }
 
 function Toast() {
@@ -233,7 +237,7 @@ function Welcome() {
         {a.saved > 0 ? (
           <>
             <p class="haul">+{time(a.saved)} <small>saved</small></p>
-            <p class="note">Hold <I.Forward /> <kbd>T</kbd> to speed up time and use it.</p>
+            <p class="note">Hold <I.Forward /> <Key k="T" pad="leftTrigger" /> to speed up time and use it.</p>
             <Button kind="main" onClick={close}>Continue</Button>
           </>
         ) : (

@@ -101,7 +101,7 @@ function Cloud() {
             )
           })}
         </div>
-        <p class="note">Buy {BATCH} of a kind to make it {mult(stepUp(g))} as fast. Tap a kind for a {mult(herding(g))} boost. Grains make dust. Pebbles make grains, and so on.</p>
+        <p class="note">Buy {BATCH} of a kind to make it {mult(stepUp(g))} as fast. Choose a kind for a {mult(herding(g))} boost. Grains make dust. Pebbles make grains, and so on.</p>
       </Section>
     </>
   )

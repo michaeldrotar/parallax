@@ -13,6 +13,8 @@ const HOT = TINT.map((c) => mix(scale(c, 2.2), [2.6, 2.5, 2.3], 0.45))
 const SILVER: RGB = [0.5, 0.68, 1.05]
 /** Cells the light front crosses each second. */
 const SPEED = 24
+/** The place of "Skip" among the mirrors. */
+const SKIP = -2
 const DEG30 = Math.PI / 6
 
 /** The first few boards with something new explain it. */
@@ -53,11 +55,19 @@ export const sphereScene: SceneFactory = (ctx) => {
   let flash = 0
   let note = ''
   let hover = -1
+  /** The mirror that the keys are at, or `SKIP`. */
   let cursor = -1
   let keys = false
   let idle = 0
   let flat = 0
   let skip = { x: -99, y: -99 }
+  const pass = () => {
+    if (solvedAt >= 0 || now - born <= 0.4) return
+    unbroken = 0
+    streak = Math.max(0, streak - 3)
+    ctx.sound.note(1, { vol: 0.2, dur: 0.8 })
+    next(0.8)
+  }
   /** The camera of the last frame, and payments held until the next, so that both are placed right. */
   const view = { x: 0, y: 0, s: 1, mx: 0, my: 0 }
   let due: { sec: number; x: number; y: number }[] = []
@@ -209,15 +219,7 @@ export const sphereScene: SceneFactory = (ctx) => {
       if (p.type !== 'down') return
       idle = 0
       keys = false
-      if (Math.hypot(p.sx - skip.x, p.sy - skip.y) < 30) {
-        if (solvedAt < 0 && now - born > 0.4) {
-          unbroken = 0
-          streak = Math.max(0, streak - 3)
-          ctx.sound.note(1, { vol: 0.2, dur: 0.8 })
-          next(0.8)
-        }
-        return
-      }
+      if (Math.hypot(p.sx - skip.x, p.sy - skip.y) < 30) return pass()
       if (i >= 0) turn(i, p.alt ? -1 : 1)
     },
 
@@ -228,9 +230,10 @@ export const sphereScene: SceneFactory = (ctx) => {
       if (!down) return true
       idle = 0
       keys = true
-      if (go && cursor >= 0) turn(cursor, 1)
+      if (go && cursor === SKIP) pass()
+      else if (go && cursor >= 0) turn(cursor, 1)
       else if (way || cursor < 0) {
-        const from = cursor >= 0 ? at(cursor) : { x: 0, y: 0 }
+        const from = cursor >= 0 ? at(cursor) : cursor === SKIP ? { x: (skip.x - view.mx) / view.s + view.x, y: (skip.y - view.my) / view.s + view.y } : { x: 0, y: 0 }
         const [dx, dy] = way ?? [0, 0]
         let best = Infinity
         let to = cursor
@@ -242,7 +245,8 @@ export const sphereScene: SceneFactory = (ctx) => {
           const cost = way ? (along > 0.2 ? along + side * 2 : Infinity) : Math.hypot(s.x, s.y)
           if (cost < best) { best = cost; to = i }
         })
-        cursor = to
+        // Past the last mirror on its side of the board.
+        cursor = best === Infinity && cursor >= 0 && (code === 'ArrowDown' || code === 'ArrowRight') ? SKIP : to
       }
       return true
     },
@@ -493,7 +497,9 @@ export const sphereScene: SceneFactory = (ctx) => {
     skip = { x: f.right - 40, y: f.bottom - 26 }
     const p = g.toWorld(skip.x, skip.y)
     const u = 1 / g.cam.s
-    const k = clamp((intro - 6) / 2) * (outro < 0 ? 0.3 : 0) + 0.55
+    const on = keys && cursor === SKIP
+    const k = on ? 1 : clamp((intro - 6) / 2) * (outro < 0 ? 0.3 : 0) + 0.55
+    if (on) g.strip(p.x - 27 * u, p.y + 14 * u, p.x + 20 * u, p.y + 14 * u, 1.2 * u, [1.4, 1.5, 1.9], 1, 5 * u)
     for (const e of [0, 7]) {
       g.line(p.x + (e + 8) * u, p.y - 5 * u, p.x + (e + 13) * u, p.y, 0.9 * u, [0.6, 0.68, 0.95], k)
       g.line(p.x + (e + 8) * u, p.y + 5 * u, p.x + (e + 13) * u, p.y, 0.9 * u, [0.6, 0.68, 0.95], k)

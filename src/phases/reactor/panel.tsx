@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks'
 import { mult, num, pct } from '../../core/format'
 import { rgbCss } from '../../gfx/gfx'
 import { app, redraw, useLive } from '../../ui/app'
+import { Key } from '../../ui/key'
 import { Button, RingKeys, Section, Slider } from '../../ui/kit'
 import { useRing } from '../../ui/ring'
 import { earning, type Page } from '../page'
@@ -106,7 +107,7 @@ function Ring() {
         <RingKeys of="segments" />
       </div>
 
-      <Section title={swap ? 'Choose a segment to swap with' : `Segment ${at + 1} of ${n} holds`} aside={<Button kind="quiet" onClick={() => setFrom(swap ? -1 : at)}>{swap ? 'Cancel' : <>Swap <kbd>X</kbd></>}</Button>}>
+      <Section title={swap ? 'Choose a segment to swap with' : `Segment ${at + 1} of ${n} holds`} aside={<Button kind="quiet" onClick={() => setFrom(swap ? -1 : at)}>{swap ? 'Cancel' : <>Swap <Key k="X" pad="left" /></>}</Button>}>
         {!swap && (
           <div class="ring-pick">
             {have.map((m, key) => {

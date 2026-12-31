@@ -17,10 +17,12 @@ import { follow } from './ui/counts'
 import { direct, greet, toast } from './ui/director'
 import { Elsewhere } from './ui/elsewhere'
 import { press } from './ui/keys'
+import { poll, putDown } from './ui/pad'
 import { letGo, runSaved } from './ui/saved'
 import { mine, sit } from './ui/seat'
 import { Shell } from './ui/shell'
 import './ui/style.css'
+import './ui/glyph.css'
 
 const q = new URLSearchParams(location.search)
 
@@ -67,8 +69,14 @@ function start() {
   addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return
     app.keyed = true
+    putDown()
     if (press(e)) e.preventDefault()
   })
+  // What a controller presses arrives as events too, but not trusted ones.
+  addEventListener('pointerdown', (e) => e.isTrusted && putDown(), true)
+  addEventListener('wheel', putDown, { capture: true, passive: true })
+  // A nudge of the table is not a hand on the mouse.
+  addEventListener('pointermove', (e) => e.pointerType === 'mouse' && Math.hypot(e.movementX, e.movementY) > 2 && putDown(), true)
   // A clicked button lets go of the keyboard, so that the keys keep playing.
   addEventListener('click', (e) => e.detail > 0 && (e.target as Element).closest?.('button, [role="button"]') && (document.activeElement as HTMLElement | null)?.blur())
   addEventListener('keyup', (e) => {
@@ -105,6 +113,7 @@ function start() {
       else greet(game.away())
       redraw()
     } else game.tick(Math.min(dt, 30))
+    poll(now, dt)
     runSaved(dt)
     if (!lost) app.host.frame(dt)
     since += dt

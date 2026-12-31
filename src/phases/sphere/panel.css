@@ -13,7 +13,9 @@
 .sphere-cell:hover .sphere-hex { fill: color-mix(in srgb, currentColor 26%, #0b0e1d); }
 .sphere-heat { stroke: #ff4a30; stroke-width: 3; pointer-events: none; }
 .sphere-reached .sphere-hex { stroke: #dfe6ff; stroke-dasharray: 3 4; stroke-width: 1.6; }
-.sphere-on .sphere-hex, .sphere-cell:focus-visible .sphere-hex { stroke: #fff; stroke-width: 2.6; }
+.sphere-on .sphere-hex, :is(.sphere-cell:focus-visible, .sphere-cell[data-at]) .sphere-hex { stroke: #fff; stroke-width: 2.6; }
+.sphere-cell[data-at] { outline: none !important; }
+.sphere-cell[data-at] .sphere-hex { stroke-width: 4.5; fill: color-mix(in srgb, currentColor 45%, #0b0e1d); filter: drop-shadow(0 0 5px #fff); }
 .sphere-cell text { fill: var(--dim); stroke: none; font: 500 10.5px var(--sans); text-anchor: middle; }
 .sphere-cell text.good { fill: #8ff0c0; }
 .sphere-cell text.bad { fill: #ff9f94; }

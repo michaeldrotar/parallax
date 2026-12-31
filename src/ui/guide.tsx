@@ -5,8 +5,10 @@ import { app, show } from './app'
 import { THIRD } from '../data/constellations'
 import * as I from './icons'
 import { newPlaces } from './journal'
+import { Key, Words, type Part } from './key'
 import { HOTKEYS } from './keys'
 import { Button, Dialog } from './kit'
+import { hasSaved } from './saved'
 import { openPowers } from './skyview'
 
 const MOTES = [
@@ -20,6 +22,23 @@ const MOTES = [
 const Row = ({ icon, title, text }: { icon: ComponentChildren; title: string; text: string }) => (
   <div class="guide-row"><span class="guide-icon">{icon}</span><div><h3>{title}</h3><p>{text}</p></div></div>
 )
+
+/** What the controller does here. */
+function Controller({ text, panel, sky }: { text: string; panel?: string; sky: boolean }) {
+  const all: [Part | Part[], string | false | undefined][] = [
+    ['confirm', 'Choose'], ['back', 'Back'], ['left', panel], ['top', sky && 'Star map'], ['menu', 'Settings'],
+    ['view', 'Other buttons on the screen'], [['leftShoulder', 'rightShoulder'], (panel || sky) && 'Tabs'],
+    ['leftTrigger', hasSaved() && 'Hold to speed up time'], ['rightStick', sky ? 'Scroll, or zoom the star map' : 'Scroll'],
+  ]
+  return (
+    <div class="guide-keys">
+      <p><Words text={text} /></p>
+      <div class="wrap">{all.map(([part, name]) => name && <span key={name}><Key pad={part} /> {name}</span>)}</div>
+      {panel && <p class="note"><Words text="While a panel is open, {dpad} moves inside it. Play on with {leftStick} and {rightTrigger}." /></p>}
+      {sky && <p class="note"><Words text="In the star map, {dpad} goes through the list and {leftStick} moves across the stars." /></p>}
+    </div>
+  )
+}
 
 /** What this phase asks of the player, on one card. */
 export function Guide() {
@@ -60,11 +79,11 @@ export function Guide() {
             ))}
           </div>
         )}
-        <div class="guide-keys">
+        {app.pad !== null ? <Controller text={at.pad} panel={PHASES[g.s.phase].panelName} sky={HOTKEYS[0].on()} /> : <div class="guide-keys">
           <p>{at.keys}</p>
           <div class="wrap">{HOTKEYS.filter((h) => h.on()).map((h) => <span key={h.key}><kbd>{h.key}</kbd> {h.code === 'KeyR' ? PHASES[g.s.phase].panelName : h.name}</span>)}<span><kbd>M</kbd> Mute</span><span><kbd>Esc</kbd> Back or Settings</span></div>
           <p class="note">Wherever there are tabs, <kbd>Tab</kbd> goes to the next one and <kbd>Shift</kbd> <kbd>Tab</kbd> goes back. The arrow keys and <kbd>Enter</kbd> work inside them. While a panel is open, play with WASD and <kbd>Space</kbd>. In the star map, WASD moves across the stars.</p>
-        </div>
+        </div>}
         {past && <Button onClick={openPowers}><I.Figure /> Choose the power</Button>}
         <Button kind="main" onClick={() => show(null)}>Got it</Button>
     </Dialog>

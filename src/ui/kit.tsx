@@ -2,12 +2,13 @@ import type { ComponentChildren } from 'preact'
 import { useEffect, useRef } from 'preact/hooks'
 import type { RGB } from '../gfx/gfx'
 import { rgbCss } from '../gfx/gfx'
-import { show } from './app'
+import { app, show } from './app'
 import * as I from './icons'
+import { Key, Sign } from './key'
 
 /** The way out of a panel or dialog. Keys have their own, so they skip it. */
 export const Close = () => (
-  <button type="button" class="btn quiet close" aria-label="Close" data-skip onClick={() => show(null)}><I.Close /><kbd>Esc</kbd></button>
+  <button type="button" class="btn quiet close" aria-label="Close" data-skip onClick={() => show(null)}><I.Close /><Key k="Esc" pad="back" /></button>
 )
 
 export interface Tab<T extends string> {
@@ -25,7 +26,7 @@ export function Tabs<T extends string>({ tabs, at, go, label }: { tabs: Tab<T>[]
           {name}{badge === true ? <i class="dot" /> : badge ? <em>{badge}</em> : null}
         </button>
       ))}
-      <kbd>Tab</kbd>
+      <Key k="Tab" pad={['leftShoulder', 'rightShoulder']} />
     </div>
   )
 }
@@ -112,6 +113,7 @@ export function Section({ title, aside, children }: { title: string; aside?: Com
 }
 
 /** Which keys work a ring, for as long as there are keys. */
-export const RingKeys = ({ of, children }: { of: string; children?: ComponentChildren }) => (
-  <p class="keys"><kbd>←</kbd><kbd>→</kbd> {of} <kbd>↑</kbd><kbd>↓</kbd><kbd>Enter</kbd> choose{children}</p>
-)
+export const RingKeys = ({ of }: { of: string }) =>
+  app.pad === null
+    ? <p class="keys"><kbd>←</kbd><kbd>→</kbd> {of} <kbd>↑</kbd><kbd>↓</kbd><kbd>Enter</kbd> choose</p>
+    : <p class="keys"><Sign of="dpad" /> {of} and choices <Sign of="confirm" /> choose</p>

@@ -158,7 +158,11 @@ class Gathering implements Scene {
     if (this.ripples.length < 24) this.ripples.push({ x, y, r, to, t: 0, life, c })
   }
 
+  /** The player uses the keys, or a controller. */
+  private keys = false
+
   pointer(p: Pointer) {
+    this.keys = false
     this.still = 0
     const v = this.view
     if (!v) return
@@ -180,6 +184,7 @@ class Gathering implements Scene {
   }
 
   key(code: string, down: boolean): boolean {
+    this.keys = true
     const dir = code === 'ArrowLeft' || code === 'KeyA' ? -1 : code === 'ArrowRight' || code === 'KeyD' ? 1 : 0
     if (dir) {
       if (down) this.turnKey = dir
@@ -306,7 +311,7 @@ class Gathering implements Scene {
     slot(SIDE, SIDE - 4, 'next', 1)
     orb(g, { x: SIDE, y: SIDE - 4, r: radius(sim.after.size), size: sim.after.size, trait: sim.after.trait, seed: sim.drops + 1 }, t)
     if (this.ctx.game.has('a.swap')) {
-      slot(-SIDE, SIDE - 4, sim.held ? 'kept' : 'tap to keep', 1)
+      slot(-SIDE, SIDE - 4, sim.held ? 'kept' : this.keys ? 'up to keep' : 'tap to keep', 1)
       if (sim.held) orb(g, { x: -SIDE, y: SIDE - 4, r: radius(sim.held.size), size: sim.held.size, trait: sim.held.trait, seed: 3 }, t)
     }
     if (sim.wish >= 0) {

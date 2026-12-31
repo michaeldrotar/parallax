@@ -35,6 +35,8 @@ export const app = {
   warn: '',
   /** The player has used a key: show which ones there are, whatever the device. */
   keyed: false,
+  /** The name of the controller, while that is what the player uses. */
+  pad: null as null | string,
   /** The save is being replaced: leave it alone. */
   sealed: false,
 }
