@@ -77,7 +77,7 @@ export function Settings() {
             </div>
           )}
         </div>
-        <p class="note"><a href="/">About Parallax</a> · <a href="/#credits">Credits</a></p>
+        <p class="note"><a href="/">About Parallax Ascension</a> · <a href="/#credits">Credits</a></p>
     </Dialog>
   )
 }

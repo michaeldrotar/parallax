@@ -1,4 +1,4 @@
-// Ready-made moments of Parallax. `?dev&phase=N&at=F` opens a phase part of the way through, on local copies and for admins.
+// Ready-made moments of Parallax Ascension. `?dev&phase=N&at=F` opens a phase part of the way through, on local copies and for admins.
 const scene = (phase, at, then) => {
   const path = `/play?dev&phase=${phase}&at=${at}`
   return {

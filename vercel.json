@@ -4,6 +4,13 @@
   "framework": "vite",
   "cleanUrls": true,
   "trailingSlash": false,
-  "rewrites": [{ "source": "/ingest/(.*)", "destination": "https://us.i.posthog.com/$1" }],
+  "redirects": [
+    { "source": "/", "has": [{ "type": "host", "value": "parallax.stayputgames.com" }], "destination": "/moved", "permanent": false },
+    { "source": "/:page(play|privacy|admin)", "has": [{ "type": "host", "value": "parallax.stayputgames.com" }], "destination": "/moved/:page", "permanent": false }
+  ],
+  "rewrites": [
+    { "source": "/moved/:page", "destination": "/moved" },
+    { "source": "/ingest/(.*)", "destination": "https://us.i.posthog.com/$1" }
+  ],
   "headers": [{ "source": "/admin(/.*)?", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] }]
 }

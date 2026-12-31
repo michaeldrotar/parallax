@@ -23,7 +23,7 @@ video, img { display: block; max-width: 100%; height: auto; background: #04050c;
 .hero { position: relative; min-height: min(100svh - 32px, 980px); display: grid; align-items: end; overflow: hidden; }
 #court { position: absolute; inset: 0; width: 100%; height: 100%; }
 .hero-text { position: relative; padding: 0 var(--gut) clamp(40px, 9vh, 96px); display: flex; flex-direction: column; gap: 20px; }
-h1 { font-size: clamp(68px, 13vw, 190px); letter-spacing: -0.045em; line-height: 0.9; margin-left: -0.05em; }
+h1 { font-size: clamp(68px, 9.6vw, 150px); letter-spacing: -0.045em; line-height: 0.9; margin-left: -0.05em; }
 .lede { font: 400 clamp(20px, 2.1vw, 28px)/1.4 var(--serif); color: #cdd6fb; max-width: 30ch; }
 .cta { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; color: var(--dim); margin-top: 8px; font-size: 16px; }
 
