@@ -5,7 +5,7 @@ import { EMBLEMS } from '../data/emblems'
 import { TWINS } from '../data/twins'
 import { describe, parse, type Effect } from '../core/effects'
 import { mult, num, time } from '../core/format'
-import { CON, SKY, type Power } from '../core/game'
+import { CON, isSet, SKY, type Power } from '../core/game'
 import type { PhaseId } from '../core/types'
 import { rgbCss } from '../gfx/gfx'
 import { PHASES } from '../scenes/scene'
@@ -51,7 +51,6 @@ let pickedAt = 0
 
 const key = (p: Pick | null) => JSON.stringify(p)
 const same = (a: Pick | null, b: Pick | null) => key(a) === key(b)
-const isSet = (x: Power) => x.id.startsWith('set.')
 const power = (p: Pick | null) => (p?.kind === 'power' ? app.game.powers().find((x) => x.id === p.id) : undefined)
 const dark = (id: string) => DARK_STARS.find((d) => d.id === id)!
 
@@ -65,7 +64,7 @@ const everyCon = (tab: Tab) => CONSTELLATIONS.filter((c) => app.game.starState(c
 function tabs() {
   const g = app.game
   const some = g.finished.length > 0 || g.s.swallowed.length > 0 || g.s.phase > 2
-  return TABS.filter(({ id }) => id === 'stars' || id === ui.tab || (id === 'sets' ? g.powers().some(isSet) : id === 'archive' && g.free ? g.s.phase > 2 : some))
+  return TABS.filter(({ id }) => id === 'stars' || id === ui.tab || (id === 'sets' ? g.powers().some((x) => isSet(x.id)) : id === 'archive' && g.free ? g.s.phase > 2 : some))
 }
 
 /** What a tab lists, in order. The second star of a double comes after the first, once it is selected on the map. */
@@ -83,7 +82,7 @@ function listed(tab: Tab): { title: string; picks: Pick[] }[] {
   const g = app.game
   const s = g.s
   if (tab === 'powers' || tab === 'sets') {
-    const list = g.powers().filter((x) => isSet(x) === (tab === 'sets'))
+    const list = g.powers().filter((x) => isSet(x.id) === (tab === 'sets'))
     if (tab === 'sets') list.reverse()
     return list.map((x) => ({ title: x.id, picks: x.options.map((_, k): Pick => ({ kind: 'power', id: x.id, k })) }))
   }
@@ -123,7 +122,7 @@ const rows = (tab = ui.tab) => sections(tab).flatMap((x) => x.picks)
 /** Where something is listed. */
 function home(p: Pick): Tab {
   if (p.kind === 'twin') return home(starFor(p))
-  if (p.kind === 'power') return p.id.startsWith('set.') ? 'sets' : 'powers'
+  if (p.kind === 'power') return isSet(p.id) ? 'sets' : 'powers'
   if (p.kind === 'all') return ui.tab
   if (p.kind === 'gate') return 'stars'
   if (app.game.free && p.kind !== 'dark') return behind(p.kind === 'con' ? p.id : p.con) ? 'archive' : 'stars'
@@ -174,8 +173,8 @@ function turn(tab: Tab) {
   const g = app.game
   const was = ui.last[tab]
   const all = rows(tab)
-  const fresh = g.unseen().find((x) => isSet(x) === (tab === 'sets'))
-  const list = g.powers().filter((x) => isSet(x) === (tab === 'sets'))
+  const fresh = g.unseen().find((x) => isSet(x.id) === (tab === 'sets'))
+  const list = g.powers().filter((x) => isSet(x.id) === (tab === 'sets'))
   const start = tab === 'stars' ? all.find((p) => p.kind === 'star') ?? all[0] : tab === 'archive' ? all[0] : fresh ? inForce(fresh) : list.length ? inForce(tab === 'sets' ? list.at(-1)! : list[0]) : null
   ui.tab = tab
   choose((!fresh && was && all.some((p) => same(p, was)) ? was : start) ?? null)
@@ -381,7 +380,7 @@ function Menu({ pick }: { pick: Pick | null }) {
   const more = pick ? extras(pick) : []
   const all = tabs()
   /** How many things can be bought, or powers have not been looked at. */
-  const waiting = (id: Tab) => (id === 'powers' || id === 'sets' ? g.unseen().filter((x) => isSet(x) === (id === 'sets')).length : id === 'stars' && !g.free ? rows('stars').filter((p) => act(p)?.can).length : 0)
+  const waiting = (id: Tab) => (id === 'powers' || id === 'sets' ? g.unseen().filter((x) => isSet(x.id) === (id === 'sets')).length : id === 'stars' && !g.free ? rows('stars').filter((p) => act(p)?.can).length : 0)
   const list = sections()
   const cards = ui.tab === 'powers' || ui.tab === 'sets'
   return (
@@ -508,7 +507,7 @@ function Powers({ x, pick }: { x: Power; pick: Pick | null }) {
   const fresh = app.game.unseen().some((y) => y.id === x.id)
   return (
     <section class="powers">
-      <h3>{isSet(x) ? PHASES[+x.id.slice(4) as PhaseId].name : SKY[x.id].name}{fresh && <em class="new">New</em>}</h3>
+      <h3>{isSet(x.id) ? PHASES[+x.id.slice(4) as PhaseId].name : SKY[x.id].name}{fresh && <em class="new">New</em>}</h3>
       {x.options.map((_, k) => <Option key={k} x={x} k={k} on={same(pick, { kind: 'power', id: x.id, k })} />)}
     </section>
   )

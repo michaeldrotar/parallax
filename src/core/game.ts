@@ -67,6 +67,11 @@ export interface Power {
   strength: number
 }
 
+/** The power of a whole phase, not of one constellation. */
+export const isSet = (id: string) => id.startsWith('set.')
+/** How far apart two constellations are on the map. */
+export const between = (a: string, b: string) => Math.hypot(SKY[a].x - SKY[b].x, SKY[a].y - SKY[b].y)
+
 /** What a power does as it is set now. */
 const inUse = (x: Power): Effect[] => x.options[x.side] ?? []
 
@@ -118,6 +123,11 @@ export class Game {
   emit(e: GameEvent) {
     for (const f of this.listeners) f(e)
   }
+  /** The player has changed something that counts. */
+  private changed() {
+    this.touch()
+    this.emit({ type: 'change' })
+  }
 
   // ── Stats ────────────────────────────────────────────────────────────────
 
@@ -137,7 +147,7 @@ export class Game {
   driver(d: DriverName): number {
     const s = this.s
     switch (d) {
-      case 'stars': return CONSTELLATIONS.reduce((n, c) => (c.phase === s.phase && !c.dream ? n + c.fx.filter((_, i) => s.stars[`${c.id}.${i}`]).length : n), 0)
+      case 'stars': return CONSTELLATIONS.reduce((n, c) => (c.phase === s.phase && !c.dream ? n + this.lit(c.id) : n), 0)
       case 'cons': return this.finished.filter((id) => CON[id].phase === s.phase && !CON[id].dream).length
       case 'mastery': return Object.keys(s.mastery).reduce((n, k) => n + this.mastery(+k as PhaseId), 0)
       case 'rally': return Math.log2(1 + (s.count.bestRally ?? 0))
@@ -169,21 +179,19 @@ export class Game {
     this.finished = []
     for (const c of CONSTELLATIONS) {
       if (this.asleep(c.id)) continue
-      let whole = !s.swallowed.includes(c.id)
-      for (let i = 0; i < c.fx.length; i++) {
-        const lit = s.stars[`${c.id}.${i}`]
-        if (lit) this.starCount++
-        else whole = false
-      }
-      if (whole) this.finished.push(c.id)
+      const lit = this.lit(c.id)
+      this.starCount += lit
+      if (lit === c.fx.length && !s.swallowed.includes(c.id)) this.finished.push(c.id)
     }
+    const raise = (k: StatName, n: number) => add.set(k, (add.get(k) ?? 0) + n)
+    const bump = (k: StatName, m: number) => mul.set(k, (mul.get(k) ?? 1) * m)
     const apply = (list: Effect[], rank: number, power = 1) => {
       for (const e of list) {
         if ('flag' in e) this.flags.add(e.flag)
         else if ('stat' in e) {
           const n = e.per ? this.driver(e.per) : 1
-          if (e.op === '+') add.set(e.stat, (add.get(e.stat) ?? 0) + e.v * n * rank * (whole(e) ? 1 : power))
-          else mul.set(e.stat, (mul.get(e.stat) ?? 1) * (e.per ? 1 + (e.v - 1) * n * rank : e.v ** rank) ** power)
+          if (e.op === '+') raise(e.stat, e.v * n * rank * (whole(e) ? 1 : power))
+          else bump(e.stat, (e.per ? 1 + (e.v - 1) * n * rank : e.v ** rank) ** power)
         }
       }
     }
@@ -215,18 +223,18 @@ export class Game {
       }
     }
     for (const x of this.powers()) apply(inUse(x), 1, x.strength * (s.ascendant.includes(x.id) ? 1 + 0.15 * rise : 1))
-    const bump = (k: StatName, m: number) => mul.set(k, (mul.get(k) ?? 1) * m)
     bump('energy', 1 + FIRST * s.firsts.length)
     bump('energy', this.featPower())
     if (s.companion && COMPANIONS[s.companion]) {
-      const c = COMPANIONS[s.companion]!
-      if (c.stat === 'active') add.set(c.stat, (add.get(c.stat) ?? 0) + c.per * this.bond(s.companion) * (mul.get('companion') ?? 1))
-      else bump(c.stat, 1 + c.per * this.bond(s.companion) * (mul.get('companion') ?? 1))
+      const { stat, per } = COMPANIONS[s.companion]!
+      const by = per * this.bond(s.companion) * (mul.get('companion') ?? 1)
+      if (stat === 'active') raise(stat, by)
+      else bump(stat, 1 + by)
     }
     for (const [a, b] of s.filaments) if (this.finished.includes(a) && this.finished.includes(b)) bump('energy', this.filamentPower(a, b, mul.get('filament') ?? 1))
-    if (s.dark.includes('ascend')) add.set('ascend', (add.get('ascend') ?? 0) + 1)
-    if (s.dark.includes('filaments')) add.set('filaments', (add.get('filaments') ?? 0) + 2)
-    if (s.dark.includes('white')) add.set('keep', (add.get('keep') ?? 0) + 2)
+    if (s.dark.includes('ascend')) raise('ascend', 1)
+    if (s.dark.includes('filaments')) raise('filaments', 2)
+    if (s.dark.includes('white')) raise('keep', 2)
     this.vals.clear()
     for (const k in STATS) {
       const base = STATS[k as StatName].base
@@ -234,16 +242,20 @@ export class Game {
     }
   }
 
+  /** How many stars of a constellation are lit. */
+  private lit(con: string): number {
+    return CON[con].fx.filter((_, i) => this.s.stars[`${con}.${i}`]).length
+  }
   /** Every star of a constellation is lit, even if it has been swallowed since. */
   complete(con: string): boolean {
-    return CON[con].fx.every((_, i) => this.s.stars[`${con}.${i}`])
+    return this.lit(con) === CON[con].fx.length
   }
 
   private side(id: string) {
     return Math.min(this.s.choice[id] ?? 0, this.power(id).options.length - 1)
   }
   private power(id: string): Pick<Power, 'options' | 'shifts'> {
-    const set = id.startsWith('set.')
+    const set = isSet(id)
     const all = parse(set ? SETS[+id.slice(4)] : CON[id].power).options
     const some = set && this.s.phase < THIRD && this.s.cycle === 1 && !this.free ? all.slice(0, 2) : all
     return { options: some.map((o) => resolve(o, this.s.phase)), shifts: some.map((o) => o.some((e) => 'shift' in e)) }
@@ -258,15 +270,14 @@ export class Game {
     for (let p = phase - 1; p > 1; p--) out.push({ id: `set.${p}`, side: this.side(`set.${p}`), strength: 1, ...this.power(`set.${p}`) })
     // What strengthens the other powers does not strengthen its own kind.
     const lift = (set: boolean, stat: StatName) =>
-      out.reduce((n, x) => n + (x.id.startsWith('set.') === set || stat === 'amp' ? inUse(x).reduce((k, e) => k + ('stat' in e && e.stat === stat ? e.v * x.strength : 0), 0) : 0), 1)
+      out.reduce((n, x) => n + (isSet(x.id) === set || stat === 'amp' ? inUse(x).reduce((k, e) => k + ('stat' in e && e.stat === stat ? e.v * x.strength : 0), 0) : 0), 1)
     const [amp, lasting] = [lift(false, 'amp'), lift(true, 'lasting')]
-    for (const x of out) if (!inUse(x).some((e) => 'stat' in e && (e.stat === 'amp' || e.stat === 'lasting'))) x.strength *= x.id.startsWith('set.') ? lasting : amp
+    for (const x of out) if (!inUse(x).some((e) => 'stat' in e && (e.stat === 'amp' || e.stat === 'lasting'))) x.strength *= isSet(x.id) ? lasting : amp
     return out
   }
   choose(id: string, side: number) {
     this.s.choice[id] = side
-    this.touch()
-    this.emit({ type: 'change' })
+    this.changed()
   }
   /** Powers with a choice the player has not looked at yet. */
   unseen(): Power[] {
@@ -598,8 +609,7 @@ export class Game {
     if (c.phase > s.phase && id !== 'Lyr' && !s.stars[`${id}.0`]) return false
     if (c.from.startsWith('gate.')) return c.from === 'gate.1' ? (s.count.hits ?? 0) >= 4 || s.phase > 1 : !!s.stars[c.from]
     // A constellation grows from any lit star far enough along the one before it.
-    const lit = CON[c.from].fx.reduce((n, _, i) => n + (s.stars[`${c.from}.${i}`] ? 1 : 0), 0)
-    return lit >= Math.min(3, Math.ceil(CON[c.from].fx.length / 3))
+    return this.lit(c.from) >= Math.min(3, Math.ceil(CON[c.from].fx.length / 3))
   }
 
   cost(id: string): number {
@@ -727,15 +737,11 @@ export class Game {
   }
   /** How much heavier the hole grows. Finished figures, near ones and old ones pull hardest. */
   swallowGain(id: string): number {
-    const c = CON[id]
     const s = this.s
-    let g = 1.06 + 0.006 * c.fx.filter((_, i) => s.stars[`${id}.${i}`]).length
+    let g = 1.06 + 0.006 * this.lit(id)
     if (this.finished.includes(id)) g += 0.06 * this.stat('h.whole')
     const last = s.swallowed.at(-1)
-    if (last) {
-      const d = Math.hypot(SKY[id].x - SKY[last].x, SKY[id].y - SKY[last].y)
-      g += 0.14 * this.stat('h.near') * Math.max(0, 1 - d / 55)
-    }
+    if (last) g += 0.14 * this.stat('h.near') * Math.max(0, 1 - between(id, last) / 55)
     return 1 + (g - 1) * (1 + (this.stat('h.mass') - 1) * 2)
   }
   swallow(id: string): boolean {
@@ -822,8 +828,7 @@ export class Game {
     if (!s.dark.includes('far') || !s.stars[id] || id.startsWith('gate') || !this.reflectable(id) || s.reflected.includes(id) || s.shadow < this.reflectCost()) return false
     s.shadow -= this.reflectCost()
     s.reflected.push(id)
-    this.touch()
-    this.emit({ type: 'change' })
+    this.changed()
     return true
   }
 
@@ -832,8 +837,7 @@ export class Game {
     if (s.ascendant.includes(id)) s.ascendant = s.ascendant.filter((x) => x !== id)
     else if (this.finished.includes(id) && s.ascendant.length < Math.floor(this.stat('ascend'))) s.ascendant.push(id)
     else return false
-    this.touch()
-    this.emit({ type: 'change' })
+    this.changed()
     return true
   }
 
@@ -847,8 +851,7 @@ export class Game {
   }
 
   filamentPower(a: string, b: string, pow = this.stat('filament')) {
-    const d = Math.hypot(SKY[a].x - SKY[b].x, SKY[a].y - SKY[b].y)
-    return 1 + (d / 60) * 0.15 * pow
+    return 1 + (between(a, b) / 60) * 0.15 * pow
   }
   /** Why two constellations cannot be tied, or null if they can. */
   filamentBlock(a: string, b: string): string | null {
@@ -867,14 +870,12 @@ export class Game {
   tie(a: string, b: string): boolean {
     if (this.filamentBlock(a, b)) return false
     this.s.filaments.push([a, b])
-    this.touch()
-    this.emit({ type: 'change' })
+    this.changed()
     return true
   }
   untie(i: number) {
     this.s.filaments.splice(i, 1)
-    this.touch()
-    this.emit({ type: 'change' })
+    this.changed()
   }
 
   bond(p: PhaseId) {
@@ -882,8 +883,7 @@ export class Game {
   }
   setCompanion(p: PhaseId | 0) {
     this.s.companion = p
-    this.touch()
-    this.emit({ type: 'change' })
+    this.changed()
   }
 
   holdTide(level: number): boolean {
@@ -891,8 +891,7 @@ export class Game {
     const now = this.now()
     if (!this.s.dark.includes('tides') || h.ready > now) return false
     this.s.tideHold = { level, until: now + 3 * HOUR * 1000, ready: now + 9 * HOUR * 1000 }
-    this.touch()
-    this.emit({ type: 'change' })
+    this.changed()
     return true
   }
 

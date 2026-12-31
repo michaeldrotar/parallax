@@ -1,6 +1,6 @@
 import { mult, num, pct } from '../../core/format'
 import { rgbCss } from '../../gfx/gfx'
-import { app, redraw, useLive } from '../../ui/app'
+import { app, changed, redraw, useLive } from '../../ui/app'
 import { Bar, Button, Section, Slider } from '../../ui/kit'
 import { useState } from 'preact/hooks'
 import {
@@ -12,7 +12,6 @@ import './panel.css'
 
 const ROW = 60
 const sci = () => app.game.s.settings.sci
-const done = () => { app.game.touch(); redraw() }
 
 const state = () => app.game.engine(8)!.l as GiantState
 
@@ -55,7 +54,7 @@ function Dredge({ l }: { l: GiantState }) {
           {g.free ? <b>Lift the ash</b> : <><b class="giant-haul">+{num(got, sci())}</b> Metal</>}
           <div class="note">Output after dredging {mult(dip)}</div>
         </div>
-        <Button kind="main" disabled={l.calm < 60} onClick={() => { dredge(g, l, depth); done() }}>Dredge</Button>
+        <Button kind="main" disabled={l.calm < 60} onClick={() => { dredge(g, l, depth); changed() }}>Dredge</Button>
       </div>
       <Bar value={calm} label="How far the layers have settled" />
       {!g.free && <div class="row giant-mood"><span class={l.calm >= rest ? 'good' : ''}>{mood}</span></div>}
@@ -92,7 +91,7 @@ function Layers({ l }: { l: GiantState }) {
     // Taking hold of one shell means taking hold of them all.
     if (g.has('g.balance')) l.hand = true
     l.p[k] += by
-    done()
+    changed()
   }
   const shifted = (k: number, by: number) => compare(g, l, l.p.map((x, i) => (i === k ? Math.max(0, x + by) : x)))
   const h = ROW * n + 54
@@ -130,7 +129,7 @@ function Layers({ l }: { l: GiantState }) {
       {g.has('g.balance') && (
         <div class="row giant-auto">
           <span class="note grow">{auto ? 'Pressure balances automatically' : 'You set the pressure'}</span>
-          <Button onClick={() => { l.hand = !l.hand; done() }}>{auto ? 'Take over' : 'Auto balance'}</Button>
+          <Button onClick={() => { l.hand = !l.hand; changed() }}>{auto ? 'Take over' : 'Auto balance'}</Button>
         </div>
       )}
     </Section>
@@ -149,7 +148,7 @@ function Offer({ l, b }: { l: GiantState; b: Buy }) {
         <div>{shell ? `${ELEMENTS[b].name} shell` : UPS[b].name}{level > 0 && b !== 'pulse' && <em>{level}</em>}</div>
         <div class="note">{shell ? `Burn capacity ${mult(LEVEL)}` : UPS[b].text}</div>
       </div>
-      <Button repeat disabled={l.metal < price} label={`${shell ? ELEMENTS[b].name + ' shell' : UPS[b].name}, ${num(price)} Metal, ${effect}`} onClick={() => { if (buy(l, b)) done() }}>
+      <Button repeat disabled={l.metal < price} label={`${shell ? ELEMENTS[b].name + ' shell' : UPS[b].name}, ${num(price)} Metal, ${effect}`} onClick={() => { if (buy(l, b)) changed() }}>
         <span class="price">{num(price, sci())}</span>
         <small>{effect}</small>
       </Button>

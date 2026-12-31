@@ -15,7 +15,7 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { CONSTELLATIONS } from '../src/data/constellations'
+import { CONSTELLATIONS, type ConDef } from '../src/data/constellations'
 import { dreamBot, handBot, powerBot } from '../src/core/bots'
 import { parse } from '../src/core/effects'
 import { Game, PRICES, type Prices } from '../src/core/game'
@@ -47,6 +47,9 @@ const nice = (n: number) => {
   return +((Math.round(n / e) * e).toPrecision(2))
 }
 
+/** When a star that only a later life can see is due: a phase, and how far through it. */
+const turnOf = (c: ConDef, i: number) => c.phase + ((i + 0.5) / c.fx.length) * (9.9 - c.phase)
+
 PRICES.length = 0
 function live(index: number): Prices {
   const life = LIVES[index]
@@ -70,12 +73,22 @@ function live(index: number): Prices {
     g.s.stars[id] = rank + 1
     g.touch()
   }
+  /** Set the price of the gate out of a phase, and pay it. */
+  const toll = (p: number) => {
+    prices.gate[p + 1] = nice(g.s.energy * 0.97)
+    g.s.energy *= 0.03
+  }
+  const onward = (p: number) => {
+    g.s.stars[`gate.${p}`] = 1
+    g.s.phase = (p + 1) as PhaseId
+    g.touch()
+  }
   // Stars only a later life can see are threaded through the phases it has left.
   const dream: Record<number, Due[]> = {}
   for (const c of CONSTELLATIONS) {
     if (!c.dream || !life.dark.includes(c.dream)) continue
     c.fx.forEach((fx, i) => {
-      const x = c.phase + ((i + 0.5) / c.fx.length) * (9.9 - c.phase)
+      const x = turnOf(c, i)
       const p = Math.floor(x)
       for (let r = 0; r < parse(fx).ranks; r++) (dream[p] ??= []).push({ id: `${c.id}.${i}`, f: Math.min(0.98, x - p) })
     })
@@ -110,17 +123,12 @@ function live(index: number): Prices {
   }
   const lyr = ['Lyr.0', 'Lyr.1']
   log(1, hand(END[1], [{ id: lyr[0], f: 0.42 }, { id: lyr[1], f: 0.8 }], 0))
-  g.s.stars['gate.1'] = 1
-  g.s.phase = 2
-  g.touch()
+  onward(1)
   for (const p of [2, 3] as const) {
     const what = hand(END[p], plan(p).filter((d) => !lyr.includes(d.id)), clock)
-    prices.gate[p + 1] = nice(g.s.energy * 0.97)
-    g.s.energy *= 0.03
+    toll(p)
     log(p, what)
-    g.s.stars[`gate.${p}`] = 1
-    g.s.phase = (p + 1) as PhaseId
-    g.touch()
+    onward(p)
   }
 
   let prev = g.s.avg
@@ -175,24 +183,17 @@ function live(index: number): Prices {
         i++
       }
     }
-    if (p < 10) {
-      prices.gate[p + 1] = nice(g.s.energy * 0.97)
-      g.s.energy *= 0.03
-    }
+    if (p < 10) toll(p)
     g.s.crossed = false
     g.touch()
     prev = g.rate()
     log(p, `${due.length} purchases, engine ×${outs.join(' ')} ×${e.output(g, l).toPrecision(2)}`)
-    if (p < 10) {
-      g.s.stars[`gate.${p}`] = 1
-      g.s.phase = (p + 1) as PhaseId
-      g.touch()
-    }
+    if (p < 10) onward(p)
   }
   // Dark stars lit earlier than expected still need prices.
   for (const c of CONSTELLATIONS) if (c.dream && !life.dark.includes(c.dream)) {
     c.fx.forEach((fx, i) => {
-      const x = c.phase + ((i + 0.5) / c.fx.length) * (9.9 - c.phase)
+      const x = turnOf(c, i)
       const p = Math.floor(x)
       const like = schedule(p).find((d) => d.f >= x - p) ?? schedule(p).at(-1)!
       prices.cost[`${c.id}.${i}`] = Array.from({ length: parse(fx).ranks }, (_, r) => nice((prices.cost[like.id][0] ?? 1) * 1.2 * (r + 1)))

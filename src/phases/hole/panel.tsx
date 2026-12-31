@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'preact/hooks'
 import { mult, num, pct, time } from '../../core/format'
 import { CON, Game, SKY } from '../../core/game'
-import { app, redraw, useLive } from '../../ui/app'
+import { app, changed, redraw, useLive } from '../../ui/app'
 import { fall } from '../../ui/director'
 import { Bar, Button, Section, Slider, Stat } from '../../ui/kit'
 import {
@@ -30,11 +30,6 @@ function Orbit() {
 function Spin() {
   useLive(4)
   return <Parts l={state()} />
-}
-
-const done = () => {
-  app.game.touch()
-  redraw()
 }
 
 /** What giving up a constellation changes, found by trying it on a copy. */
@@ -141,7 +136,7 @@ function Depth({ l }: { l: HoleState }) {
           <line class="hole-here" x1={u * 100} x2={u * 100} y1="0" y2="40" />
         </svg>
         <div class="hole-depth">
-          <Slider label="Depth of your orbit" value={u} step={0.005} onInput={(v) => { l.r = fromDepth(e, v); l.hold = false; done() }} />
+          <Slider label="Depth of your orbit" value={u} step={0.005} onInput={(v) => { l.r = fromDepth(e, v); l.hold = false; changed() }} />
         </div>
         <div class="hole-key"><span>far out</span><span><i />output</span><span><i class="spin" />spin</span><span>deepest</span></div>
       </div>
@@ -149,13 +144,13 @@ function Depth({ l }: { l: HoleState }) {
       <Stat label="After settling" value={Math.abs(now - 1) < 0.005 ? 'settled' : `${mult(now)} current output`} />
       {canHold(g) && (
         <>
-          <button type="button" class="hole-toggle" aria-pressed={l.hold} onClick={() => { l.hold = !l.hold; done() }}>
+          <button type="button" class="hole-toggle" aria-pressed={l.hold} onClick={() => { l.hold = !l.hold; changed() }}>
             Hold the best safe depth <b>{l.hold ? 'on' : 'off'}</b>
           </button>
           {held && (
             <div class="hole-pair" role="group" aria-label="Best depth for">
-              <button type="button" class="btn" aria-pressed={l.aim === 'light'} onClick={() => { l.aim = 'light'; done() }}>Best for output</button>
-              <button type="button" class="btn" aria-pressed={l.aim === 'spin'} onClick={() => { l.aim = 'spin'; done() }}>Best for spin</button>
+              <button type="button" class="btn" aria-pressed={l.aim === 'light'} onClick={() => { l.aim = 'light'; changed() }}>Best for output</button>
+              <button type="button" class="btn" aria-pressed={l.aim === 'spin'} onClick={() => { l.aim = 'spin'; changed() }}>Best for spin</button>
             </div>
           )}
         </>
@@ -176,7 +171,7 @@ function Parts({ l }: { l: HoleState }) {
           return (
             <div class="hole-part" key={p}>
               <h4>{PARTS[p].name}<em>{l.level[p]}</em></h4>
-              <Button repeat disabled={l.spin < c} label={`Raise ${PARTS[p].name}, ${num(c, sci)} spin`} onClick={() => { if (buy(l, p)) { app.sound.note(1 + PART_IDS.indexOf(p) * 2, { vol: 0.22 }); done() } }}>
+              <Button repeat disabled={l.spin < c} label={`Raise ${PARTS[p].name}, ${num(c, sci)} spin`} onClick={() => { if (buy(l, p)) { app.sound.note(1 + PART_IDS.indexOf(p) * 2, { vol: 0.22 }); changed() } }}>
                 <span class="price">{num(c, sci)}</span>
               </Button>
               <p>
@@ -210,11 +205,11 @@ function Disc({ l }: { l: HoleState }) {
           : g.free ? 'It fills by itself.' : 'It fills by itself. A full disc gives far more than a half-full one.'}
       </p>
       <div class="hole-wide">
-        <Button kind={full ? 'main' : ''} disabled={l.fill < 0.05} onClick={() => { flare(g, l); app.sound.chime(3, 4, 0.4); done() }}>
+        <Button kind={full ? 'main' : ''} disabled={l.fill < 0.05} onClick={() => { flare(g, l); app.sound.chime(3, 4, 0.4); changed() }}>
           Release · {!g.free && `${num(got, sci)} spin, `}{mult(flareLift(g, l.fill ** 1.6))} for {time(BURN / pace)}
         </Button>
       </div>
-      {!g.free && <button type="button" class="hole-toggle" aria-pressed={l.loose} onClick={() => { l.loose = !l.loose; done() }}>
+      {!g.free && <button type="button" class="hole-toggle" aria-pressed={l.loose} onClick={() => { l.loose = !l.loose; changed() }}>
         <span>Release automatically when full for {pct(LOOSE)} of the reward</span> <b>{l.loose ? 'on' : 'off'}</b>
       </button>}
     </Section>

@@ -1,6 +1,6 @@
 import { mult, num, time } from '../../core/format'
 import { rgbCss } from '../../gfx/gfx'
-import { app, redraw, useLive } from '../../ui/app'
+import { act, app, redraw, useLive } from '../../ui/app'
 import { Bar, Button, Section, Slider } from '../../ui/kit'
 import {
   BLOOM, blooms, canSend, ELEMENTS, elementsOf, feed, feedCost, flying, forecast, gainFrom, hungry, known, LENGTHS, MIXES, NEBULAE, need, novaEngine,
@@ -26,11 +26,6 @@ function Dots({ mix }: { mix: readonly number[] }) {
 }
 
 const state = () => app.game.engine(9)!.l as NovaState
-const act = (f: () => unknown) => () => {
-  f()
-  app.game.touch()
-  redraw()
-}
 
 export const NOVA: Page[] = [
   { id: 'bloom', name: 'Nebulae', view: Blooms, on: (g) => g.free },

@@ -1,6 +1,6 @@
 import { CONSTELLATIONS } from '../data/constellations'
 import { FIRSTS } from '../data/firsts'
-import { SKY, type Game } from './game'
+import { between, SKY, type Game } from './game'
 
 /** Earns the achievements for playing the phases behind it, as someone who plays a little would have. */
 export function handBot(g: Game) {
@@ -21,7 +21,7 @@ export function dreamBot(g: Game, most = 0.25) {
     let best: [string, string] | null = null
     let far = 0
     for (const a of big) for (const b of big) {
-      const d = Math.hypot(SKY[a].x - SKY[b].x, SKY[a].y - SKY[b].y)
+      const d = between(a, b)
       if (a < b && d > far && d < 60 && !g.filamentBlock(a, b)) {
         far = d
         best = [a, b]

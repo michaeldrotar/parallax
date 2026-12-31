@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks'
 import type { Game } from '../../core/game'
 import { mult, num, pct, time } from '../../core/format'
 import { rgbCss } from '../../gfx/gfx'
-import { app, redraw, useLive } from '../../ui/app'
+import { act, app, useLive } from '../../ui/app'
 import { Button, Section, Slider } from '../../ui/kit'
 import { autoKinds, BATCH, buy, collapse, drive, fall, gain, gatheringEngine, heat, herding, KINDS, kinds, pace, pack, power, price, quote, step as stepUp, type GatheringState } from './engine'
 import { earning, type Page } from '../page'
@@ -17,11 +17,6 @@ export const GATHERING: Page[] = [
 ]
 
 const state = (g: Game) => g.engine(6)!.l as GatheringState
-const act = (f: () => void) => () => {
-  f()
-  app.game.touch()
-  redraw()
-}
 
 /** What falls in, and when to let it all go. */
 function Cloud() {

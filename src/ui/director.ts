@@ -32,6 +32,9 @@ export function toast(title: string, text: string) {
   redraw()
 }
 
+/** Nothing open over the scene. */
+const BARE = { view: null, sky: false, toast: null }
+
 /** Listens to the game and decides what the player is told, and when. */
 export function direct() {
   setInterval(watch, 300)
@@ -79,27 +82,21 @@ function subscribe() {
 }
 
 function arrive(p: PhaseId) {
-  app.view = null
-  app.sky = false
+  Object.assign(app, BARE)
   queue.length = 0
-  app.toast = null
   free = performance.now() + (p === 2 ? 1200 : 2400)
   if (p <= 4 && app.host.place < p) app.host.glide(p)
   else app.host.go(p)
   app.place = p
   if (p === 9) app.quiet = performance.now() + 9500
   app.sound.chime(0, 10, 0.6)
-  ;(app as any).save?.()
+  app.save()
 }
 
 /** Give up the last thing there is. */
 export function fall() {
   const secs = app.host.scene?.end?.() ?? 0
-  app.view = null
-  app.sky = false
-  app.toast = null
-  app.line = null
-  app.hush = true
+  Object.assign(app, BARE, { line: null, hush: true })
   app.sound.thud(1)
   redraw()
   setTimeout(() => app.game.fall(), secs * 1000)
@@ -108,12 +105,8 @@ export function fall() {
 async function reborn(echoes: number) {
   const g = app.game
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
-  app.view = null
-  app.sky = false
-  app.toast = null
+  Object.assign(app, BARE, { line: null, hush: true })
   queue.length = 0
-  app.hush = true
-  app.line = null
   app.host.leave()
   app.sound.play(1)
   app.sound.thud(1)
@@ -132,7 +125,7 @@ async function reborn(echoes: number) {
   free = performance.now() + 3000
   redraw()
   setTimeout(() => toast(`${echoes} echoes`, 'You remember something. Look to the moon.'), 16000)
-  ;(app as any).save?.()
+  app.save()
 }
 
 function due(silent = false) {
@@ -222,14 +215,14 @@ export function carryOn(s: Save) {
 /** To whatever is being played now, with nothing left over from before. */
 function cut() {
   letGo()
-  Object.assign(app, { view: null, sky: false, line: null, toast: null, hush: false, quiet: 0, place: app.game.s.phase })
+  Object.assign(app, BARE, { line: null, hush: false, quiet: 0, place: app.game.s.phase })
   resetSky()
   queue.length = 0
   free = performance.now() + 2400
   // At once: the old scene must not play on in the other life.
   app.host.leave()
   app.host.go(app.place)
-  ;(app as any).save?.()
+  app.save()
   redraw()
 }
 

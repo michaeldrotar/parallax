@@ -1,5 +1,5 @@
-import { CONSTELLATIONS, DARK_STARS } from '../data/constellations'
-import { SKY, type Game } from '../core/game'
+import { CONSTELLATIONS, DARK_STARS, type ConDef } from '../data/constellations'
+import { isSet, SKY, type Game } from '../core/game'
 import { EMBLEMS, type Emblem } from '../data/emblems'
 import { TWINS } from '../data/twins'
 import type { Gfx, RGB } from '../gfx/gfx'
@@ -25,8 +25,10 @@ export type Pick =
   | { kind: 'power'; id: string; k: number }
   /** Every star within reach. */
   | { kind: 'all' }
-interface Node { pick: Pick; x: number; y: number }
-type Point = { x: number; y: number }
+interface Point { x: number; y: number }
+/** The point `k` of the way from one to another. */
+const between = (p: Point, q: Point, k: number): Point => ({ x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k })
+interface Node extends Point { pick: Pick }
 
 /** A new power burning through a constellation, from the star where it was lit. */
 interface Fuse {
@@ -52,7 +54,7 @@ export class SkyMap {
   z = 26
   private vx = 0
   private vy = 0
-  private goal: { x: number; y: number; z?: number } | null = null
+  private goal: (Point & { z?: number }) | null = null
   private drag: { sx: number; sy: number; moved: number } | null = null
   picked: Pick | null = null
   /** Something on the map was tapped. */
@@ -73,7 +75,7 @@ export class SkyMap {
   hover: { pick: Pick; sx: number; sy: number } | null = null
   onHover: () => void = () => {}
   /** Pointers at the edge of the sheet, each towards a star that is ready. */
-  private marks: { x: number; y: number; con: string }[] = []
+  private marks: (Point & { con: string })[] = []
   private ready: string[] = []
   private counted = -1
 
@@ -84,19 +86,23 @@ export class SkyMap {
     const g = this.g
     return { x: ((g?.w ?? innerWidth) + this.inset.left) / 2, y: ((g?.h ?? innerHeight) - this.inset.bottom) / 2 }
   }
+  /** One pixel, in units of the map. */
+  private get px() {
+    return 1 / this.z
+  }
   private get room() {
     return innerWidth - this.inset.left
   }
 
   /** Where something is: one place, or all the places it takes up. */
-  private places(p: Pick): { x: number; y: number }[] {
+  private places(p: Pick): Point[] {
     const g = this.game
     const stars = (ids: string[]) => ids.flatMap((id) => SKY[id].stars)
     if (p.kind === 'star') return [SKY[p.con].stars[p.i]]
     if (p.kind === 'twin') return [this.twin(p.con, p.i) ?? SKY[p.con].stars[p.i]]
     if (p.kind === 'dark') return [SKY[`dark.${p.id}`]]
     if (p.kind === 'con') return stars([p.id])
-    if (p.kind === 'power') return p.id.startsWith('set.') ? [...stars(this.group(p.id)), SKY[hub(p.id)]] : stars([p.id])
+    if (p.kind === 'power') return isSet(p.id) ? [...stars(this.group(p.id)), SKY[hub(p.id)]] : stars([p.id])
     if (p.kind === 'all') return g.affordable().map((id) => SKY[id.split('.')[0]].stars[+id.split('.')[1]])
     const gate = p.kind === 'gate' && g.gate()
     return gate ? [SKY[gate.id]] : []
@@ -104,7 +110,7 @@ export class SkyMap {
 
   /** The constellations a power came from. */
   private group(id: string): string[] {
-    if (!id.startsWith('set.')) return [id]
+    if (!isSet(id)) return [id]
     return CONSTELLATIONS.filter((c) => !c.dream && c.phase === +id.slice(4) && this.game.complete(c.id)).map((c) => c.id)
   }
 
@@ -113,14 +119,14 @@ export class SkyMap {
     const out = new Map<string, Emblem>()
     for (const x of this.game.powers()) {
       const sign = EMBLEMS[x.id][x.side]
-      if (sign) for (const id of x.id.startsWith('set.') ? [hub(x.id), ...this.group(x.id)] : [x.id]) out.set(id, sign)
+      if (sign) for (const id of isSet(x.id) ? [hub(x.id), ...this.group(x.id)] : [x.id]) out.set(id, sign)
     }
     return out
   }
   /** What the selection is about, if it is more than a star. */
   private get subject(): string[] | null {
     const p = this.picked
-    return p?.kind === 'con' ? [p.id] : p?.kind !== 'power' ? null : p.id.startsWith('set.') ? [hub(p.id), ...this.group(p.id)] : [p.id]
+    return p?.kind === 'con' ? [p.id] : p?.kind !== 'power' ? null : isSet(p.id) ? [hub(p.id), ...this.group(p.id)] : [p.id]
   }
   private bright(id: string) {
     return this.dim.get(id) ?? 1
@@ -168,7 +174,7 @@ export class SkyMap {
   /** Look at everything within reach. */
   frame() {
     const g = this.game
-    const pts: { x: number; y: number }[] = []
+    const pts: Point[] = []
     for (const c of CONSTELLATIONS) SKY[c.id].stars.forEach((s, i) => (g.free ? g.starState(c.id, i) && c.phase >= g.s.phase : g.starState(c.id, i) === 'open') && pts.push(s))
     const gate = g.gate()
     if (gate?.ready && g.s.phase > 1) pts.push(SKY[gate.id])
@@ -182,7 +188,7 @@ export class SkyMap {
   }
 
   /** A view that shows all of these. */
-  private fit(pts: { x: number; y: number }[], least: number, most: number) {
+  private fit(pts: Point[], least: number, most: number) {
     const x0 = Math.min(...pts.map((p) => p.x))
     const x1 = Math.max(...pts.map((p) => p.x))
     const y0 = Math.min(...pts.map((p) => p.y))
@@ -254,8 +260,8 @@ export class SkyMap {
     const now = this.signs()
     const cons = this.group(id)
     if (this.game.s.settings.calm || !cons.length) return 0
-    const set = id.startsWith('set.')
-    const px = 1 / this.z
+    const set = isSet(id)
+    const { px } = this
     const from = set ? SKY[hub(id)] : null
     const color = now.get(cons[0])?.color ?? GOLD
     const [fly, burn] = set ? [0.38, 1.25] : [0, 0.95]
@@ -273,7 +279,7 @@ export class SkyMap {
   private shock: (Point & { t: number; color: RGB }) | null = null
 
   private burnOn(dt: number) {
-    const px = 1 / this.z
+    const { px } = this
     if (this.shock && (this.shock.t += dt) > 0.8) this.shock = null
     for (const [con, f] of this.fuses) {
       const was = burnt(f)
@@ -289,17 +295,17 @@ export class SkyMap {
     }
   }
   /** One line of a constellation while it burns: the old colour ahead, the new one behind, and sparks where they meet. */
-  private burning(g: Gfx, f: Fuse, p: Point, q: Point, da: number, db: number, cut: number, old: RGB, px: number) {
+  private burning(g: Gfx, f: Fuse, p: Point, q: Point, da: number, db: number, cut: number, old: RGB) {
+    const { px } = this
     const L = Math.hypot(q.x - p.x, q.y - p.y) || 1
     const far = burnt(f)
     const a = clamp((far - da) / L)
     const b = 1 - clamp((far - db) / L)
-    const at = (k: number) => ({ x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k })
     const line = (k0: number, k1: number, c: RGB, w: number, glow: number) => {
       k0 = Math.max(cut, k0)
       k1 = Math.min(1 - cut, k1)
       if (k1 <= k0) return
-      const [m, n] = [at(k0), at(k1)]
+      const [m, n] = [between(p, q, k0), between(p, q, k1)]
       g.line(m.x, m.y, n.x, n.y, w * px, c, 0.9, glow * px, 0.6)
     }
     const hot = scale(f.color, 1.9)
@@ -309,7 +315,7 @@ export class SkyMap {
     line(b, 1, hot, 1.8, 13)
     for (const [k, on] of [[a, a > 0], [b, b < 1]] as const) {
       if (!on) continue
-      const m = at(k)
+      const m = between(p, q, k)
       g.disc(m.x, m.y, 2.6 * px, [2, 1.9, 1.7], 1, 20 * px, 1)
       for (let i = 0; i < 2; i++) {
         const w = Math.random() * TAU
@@ -343,155 +349,178 @@ export class SkyMap {
 
   draw(g: Gfx) {
     this.g = g
-    const game = this.game
-    const s = game.s
-    const mid = this.mid
+    const { game, mid } = this
     g.look(this.x * 0.25, this.y * 0.25, this.z, mid.x, mid.y)
-    const shown = clamp((game.starCount + s.phase * 4) / 60, 0.05, 1)
+    const shown = clamp((game.starCount + game.s.phase * 4) / 60, 0.05, 1)
     g.shade(SPACE, [[0.13, 0.16, 0.42, 0.75 * shown], [0.25 + shown]], [CLOUDS])
     g.look(this.x, this.y, this.z, mid.x, mid.y)
     g.bloom = 0.65
-    const px = 1 / this.z
-    const inView = (x: number, y: number, r: number) => Math.abs(x - this.x) < Math.max(mid.x, g.w - mid.x) / this.z + r && Math.abs(y - this.y) < Math.max(mid.y, g.h - mid.y) / this.z + r
+    const signs = this.signs()
+    this.threads(g)
+    const about = this.subject
+    for (const c of CONSTELLATIONS) this.figure(g, c, signs.get(c.id), !!about?.includes(c.id))
+    this.gates(g, signs)
+    this.darkStars(g)
+    g.alpha = 1
+    if (this.shock) {
+      const { px } = this
+      const k = this.shock.t / 0.8
+      g.ring(this.shock.x, this.shock.y, (8 + 130 * ease(k)) * px, (3 * (1 - k) + 0.3) * px, this.shock.color, 1 - k, 14 * px, 0.6)
+    }
+    this.bursts.draw(g)
+    this.edge(g)
+  }
 
+  private inView(g: Gfx, { x, y }: Point, r: number) {
+    const { mid } = this
+    return Math.abs(x - this.x) < Math.max(mid.x, g.w - mid.x) / this.z + r && Math.abs(y - this.y) < Math.max(mid.y, g.h - mid.y) / this.z + r
+  }
+
+  /** Threads of dark matter between constellations that are tied together. */
+  private threads(g: Gfx) {
+    const { px } = this
     g.alpha = this.bright('dark')
-    // Threads of dark matter.
-    for (const [a, b] of s.filaments) {
+    for (const [a, b] of this.game.s.filaments) {
       const p = SKY[a]
       const q = SKY[b]
+      /** A point along the thread, which bows to one side. */
+      const on = (k: number) => {
+        const m = between(p, q, k)
+        const bow = Math.sin(k * Math.PI) * 0.8
+        return { x: m.x - (q.y - p.y) * 0.04 * bow, y: m.y + (q.x - p.x) * 0.04 * bow }
+      }
       for (let i = 0; i < 24; i++) {
         const k = i / 24
-        const bow = Math.sin(k * Math.PI) * 0.8
-        const k2 = (i + 1) / 24
-        const bow2 = Math.sin(k2 * Math.PI) * 0.8
-        const nx = -(q.y - p.y) * 0.04
-        const ny = (q.x - p.x) * 0.04
+        const [m, n] = [on(k), on((i + 1) / 24)]
         const pulse = 0.35 + 0.4 * Math.max(0, Math.sin(g.t * 1.2 - k * 9))
-        g.strip(p.x + (q.x - p.x) * k + nx * bow, p.y + (q.y - p.y) * k + ny * bow, p.x + (q.x - p.x) * k2 + nx * bow2, p.y + (q.y - p.y) * k2 + ny * bow2, 1.1 * px, [0.75, 0.4, 1], pulse, 8 * px, 0.4)
+        g.strip(m.x, m.y, n.x, n.y, 1.1 * px, [0.75, 0.4, 1], pulse, 8 * px, 0.4)
       }
     }
+  }
 
-    const opened = game.gate()
-    const signs = this.signs()
-    const shining = this.subject ?? []
-    const gates = Object.keys(s.stars).filter((k) => k.startsWith('gate.'))
-    for (const c of CONSTELLATIONS) {
-      const sky = SKY[c.id]
-      if (!inView(sky.x, sky.y, sky.r + 6)) continue
-      const states = sky.stars.map((_, i) => game.starState(c.id, i))
-      if (!states.some(Boolean)) continue
-      const gone = s.swallowed.includes(c.id)
-      const whole = game.finished.includes(c.id)
-      const up = s.ascendant.includes(c.id)
-      const flash = this.flash.get(c.id)
-      const sign = whole ? signs.get(c.id) : undefined
-      const tone: RGB = gone ? [0.12, 0.12, 0.16] : sign ? sign.color : up ? [1, 0.6, 0.9] : c.dream ? [0.72, 0.52, 1] : whole ? GOLD : LINE
-      g.alpha = this.bright(c.id)
-      // Its own star power stands behind the figure, as in an old star atlas.
-      const fuse = whole ? this.fuses.get(c.id) : undefined
-      if (c.dream || c.phase >= s.phase) {
-        const k = fuse ? clamp(burnt(fuse) / fuse.most) : 1
-        for (const [e, a] of [[fuse?.old, 1 - k], [sign, k]] as const) if (e && a > 0) this.emblem(g, e, sky.x, sky.y, clamp(sky.r * 0.62, 2.2, 6), a * (shining.includes(c.id) ? 0.62 : 0.2), 1.5 * px)
-      }
-      if (fuse?.from && fuse.t < fuse.fly) {
-        // A spark on its way from the hub.
-        const at = (k: number) => ({ x: fuse.from!.x + (fuse.entry.x - fuse.from!.x) * k, y: fuse.from!.y + (fuse.entry.y - fuse.from!.y) * k })
-        const k = (fuse.t / fuse.fly) ** 1.6
-        const [m, n] = [at(Math.max(0, k - 0.22)), at(k)]
-        g.strip(m.x, m.y, n.x, n.y, 2 * px, scale(fuse.color, 1.8), 0.9, 12 * px, 0.8)
-        g.disc(n.x, n.y, 2.8 * px, [2, 1.9, 1.7], 1, 22 * px, 1)
-      }
+  /** A constellation: its lines, its stars, and the sign of its power behind them. */
+  private figure(g: Gfx, c: ConDef, emblem: Emblem | undefined, shining: boolean) {
+    const { game, px } = this
+    const { s } = game
+    const sky = SKY[c.id]
+    if (!this.inView(g, sky, sky.r + 6)) return
+    const states = sky.stars.map((_, i) => game.starState(c.id, i))
+    if (!states.some(Boolean)) return
+    const gone = s.swallowed.includes(c.id)
+    const whole = game.finished.includes(c.id)
+    const up = s.ascendant.includes(c.id)
+    const flash = this.flash.get(c.id)
+    const sign = whole ? emblem : undefined
+    const tone: RGB = gone ? [0.12, 0.12, 0.16] : sign ? sign.color : up ? [1, 0.6, 0.9] : c.dream ? [0.72, 0.52, 1] : whole ? GOLD : LINE
+    g.alpha = this.bright(c.id)
+    // Its own star power stands behind the figure, as in an old star atlas.
+    const fuse = whole ? this.fuses.get(c.id) : undefined
+    if (c.dream || c.phase >= s.phase) {
+      const k = fuse ? clamp(burnt(fuse) / fuse.most) : 1
+      for (const [e, a] of [[fuse?.old, 1 - k], [sign, k]] as const) if (e && a > 0) this.emblem(g, e, sky.x, sky.y, clamp(sky.r * 0.62, 2.2, 6), a * (shining ? 0.62 : 0.2), 1.5 * px)
+    }
+    if (fuse?.from && fuse.t < fuse.fly) {
+      // A spark on its way from the hub.
+      const k = (fuse.t / fuse.fly) ** 1.6
+      const [m, n] = [between(fuse.from, fuse.entry, Math.max(0, k - 0.22)), between(fuse.from, fuse.entry, k)]
+      g.strip(m.x, m.y, n.x, n.y, 2 * px, scale(fuse.color, 1.8), 0.9, 12 * px, 0.8)
+      g.disc(n.x, n.y, 2.8 * px, [2, 1.9, 1.7], 1, 22 * px, 1)
+    }
 
-      // The bridge from wherever this one grew.
-      const from = c.from.includes('.') ? SKY[c.from] : nearest(SKY[c.from].stars, sky.stars[0])
-      if (states[0] && !gone) this.dashes(g, from.x, from.y, sky.stars[0].x, sky.stars[0].y, states[0] === 'lit' ? 0.3 : 0.13, px)
+    // The bridge from wherever this one grew.
+    const from = c.from.includes('.') ? SKY[c.from] : nearest(SKY[c.from].stars, sky.stars[0])
+    if (states[0] && !gone) this.dashes(g, from.x, from.y, sky.stars[0].x, sky.stars[0].y, states[0] === 'lit' ? 0.3 : 0.13)
 
-      const twins = sky.stars.map((_, i) => this.twin(c.id, i))
-      /** Where a line ends, how far short of there it stops, and how long it takes to fade. Lines lead to a double, not to one of its stars. */
-      const end = (i: number) => {
-        const { x, y } = sky.stars[i]
-        const t = twins[i] && TWINS[`${c.id}.${i}`]
-        const k = twins[i]?.apart ?? 0
-        return t ? { x: x + (t.x / 2) * k, y: y + (t.y / 2) * k, gap: 7 * px + (Math.hypot(t.x, t.y) / 2 + 12 * px) * k, fade: 150 * px * k } : { x, y, gap: 7 * px, fade: 0 }
+    const twins = sky.stars.map((_, i) => this.twin(c.id, i))
+    /** Where a line ends, how far short of there it stops, and how long it takes to fade. Lines lead to a double, not to one of its stars. */
+    const end = (i: number) => {
+      const { x, y } = sky.stars[i]
+      const t = twins[i] && TWINS[`${c.id}.${i}`]
+      const k = twins[i]?.apart ?? 0
+      return t ? { x: x + (t.x / 2) * k, y: y + (t.y / 2) * k, gap: 7 * px + (Math.hypot(t.x, t.y) / 2 + 12 * px) * k, fade: 150 * px * k } : { x, y, gap: 7 * px, fade: 0 }
+    }
+    sky.edges.forEach(([a, b], k) => {
+      const p = end(a)
+      const q = end(b)
+      const both = states[a] === 'lit' && states[b] === 'lit'
+      if (!both) {
+        if (states[a] && states[b] && (states[a] === 'lit' || states[b] === 'lit')) this.dashes(g, p.x, p.y, q.x, q.y, 0.22)
+        return
       }
-      sky.edges.forEach(([a, b], k) => {
-        const p = end(a)
-        const q = end(b)
-        const both = states[a] === 'lit' && states[b] === 'lit'
-        if (!both) {
-          if (states[a] && states[b] && (states[a] === 'lit' || states[b] === 'lit')) this.dashes(g, p.x, p.y, q.x, q.y, 0.22, px)
-          return
+      const wave = flash === undefined ? (shining ? 0.55 + 0.15 * Math.sin(g.t * 2) : 0) : Math.exp(-((flash * 6 - k * 0.6) ** 2) * 0.4) * 2 + Math.max(0, 1 - flash / 5)
+      const d = Math.hypot(q.x - p.x, q.y - p.y) || 1
+      const [cut, cut2] = [Math.min(0.3, p.gap / d), Math.min(0.3, q.gap / d)]
+      if (fuse) return this.burning(g, fuse, p, q, fuse.dist[a], fuse.dist[b], Math.max(cut, cut2), fuse.old?.color ?? GOLD)
+      const [w, color, alpha, glow] = [(whole ? 1.3 : 0.8) * px, scale(tone, 1 + wave), gone ? 0.35 : whole ? 0.85 : 0.5, (whole ? 11 : 5) * clamp(this.z / 18, 0.25, 1) * px] as const
+      const n = p.fade || q.fade ? 24 : 1
+      for (let j = 0; j < n; j++) {
+        const [k0, k1] = [j, j + 1].map((v) => cut + (1 - cut - cut2) * (v / n))
+        const [m, o] = [between(p, q, k0), between(p, q, k1)]
+        if (n === 1) g.line(m.x, m.y, o.x, o.y, w, color, alpha, glow, 0.35 + wave)
+        else {
+          const mid = ((k0 + k1) / 2) * d
+          const a = alpha * ease(clamp((mid - p.gap) / (p.fade || 1e-6))) * ease(clamp((d - mid - q.gap) / (q.fade || 1e-6)))
+          // Glows would add up where the pieces meet.
+          g.strip(m.x, m.y, o.x, o.y, w, color, a, glow, (0.35 + wave) * (1 - clamp(Math.max(p.fade, q.fade) / (150 * px))))
         }
-        const wave = flash === undefined ? (shining.includes(c.id) ? 0.55 + 0.15 * Math.sin(g.t * 2) : 0) : Math.exp(-((flash * 6 - k * 0.6) ** 2) * 0.4) * 2 + Math.max(0, 1 - flash / 5)
-        const d = Math.hypot(q.x - p.x, q.y - p.y) || 1
-        const [cut, cut2] = [Math.min(0.3, p.gap / d), Math.min(0.3, q.gap / d)]
-        if (fuse) return this.burning(g, fuse, p, q, fuse.dist[a], fuse.dist[b], Math.max(cut, cut2), fuse.old?.color ?? GOLD, px)
-        const [w, color, alpha, glow] = [(whole ? 1.3 : 0.8) * px, scale(tone, 1 + wave), gone ? 0.35 : whole ? 0.85 : 0.5, (whole ? 11 : 5) * clamp(this.z / 18, 0.25, 1) * px] as const
-        const on = (k: number) => ({ x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k })
-        const n = p.fade || q.fade ? 24 : 1
-        for (let j = 0; j < n; j++) {
-          const [k0, k1] = [j, j + 1].map((v) => cut + (1 - cut - cut2) * (v / n))
-          const [m, o] = [on(k0), on(k1)]
-          if (n === 1) g.line(m.x, m.y, o.x, o.y, w, color, alpha, glow, 0.35 + wave)
-          else {
-            const mid = ((k0 + k1) / 2) * d
-            const a = alpha * ease(clamp((mid - p.gap) / (p.fade || 1e-6))) * ease(clamp((d - mid - q.gap) / (q.fade || 1e-6)))
-            // Glows would add up where the pieces meet.
-            g.strip(m.x, m.y, o.x, o.y, w, color, a, glow, (0.35 + wave) * (1 - clamp(Math.max(p.fade, q.fade) / (150 * px))))
-          }
-        }
-      })
+      }
+    })
 
-      sky.stars.forEach((st, i) => {
-        const state = states[i]
-        if (!state) return
-        const id = `${c.id}.${i}`
-        const sel = this.picked?.kind === 'star' && this.picked.con === c.id && this.picked.i === i
-        const tw = 0.85 + 0.15 * Math.sin(g.t * (0.7 + (i % 5) * 0.23) + i * 2.1 + sky.x)
-        if (state === 'near') return g.disc(st.x, st.y, 1.1 * px, LINE, 0.35 * tw)
-        const size = clamp(5.2 - st.mag * 0.72, 2, 5.6) * clamp(this.z / 24, 0.55, 1.35) * px
-        /** More space inside the ring around a selected star that has become two. */
-        let room = 0
-        if (state === 'lit') {
-          const rank = game.rank(id)
-          const own = fuse && burnt(fuse) < fuse.dist[i] ? fuse.old : sign
-          const twin = twins[i]
-          const apart = twin?.apart ?? 0
-          // Up close, a double shows its own colours.
-          const col = own ? mix(starColor(st.bv), own.color, 0.4 * (1 - apart)) : starColor(st.bv)
-          const pop = this.lit.get(id) ?? 0
-          if (gone) return g.disc(st.x, st.y, size * 0.45, [0.25, 0.25, 0.32], 0.8)
-          room = 0.09 * (twin?.again ?? 0)
-          const r = size * (0.85 + 0.12 * rank + pop)
-          if (twin) {
-            this.double(g, st, twin, r, scale(col, 1.6 + pop * 2), tw, px)
-            if (this.picked?.kind === 'twin' && this.picked.con === c.id && this.picked.i === i) this.select_(g, twin.x, twin.y, size + 11 * px + room, px)
-          } else g.disc(st.x, st.y, r, scale(col, 1.6 + pop * 2), tw, size * 6 * clamp(this.z / 20, 0.3, 1), 0.65)
-          if (!twin && (size / px > 3.4 || rank > 1)) for (const a of [0, Math.PI / 2]) g.line(st.x - Math.cos(a) * size * 2.6, st.y - Math.sin(a) * size * 2.6, st.x + Math.cos(a) * size * 2.6, st.y + Math.sin(a) * size * 2.6, 0.35 * px, col, 0.5 * tw)
-          if (s.reflected.includes(id)) g.ring(st.x, st.y, size * 2.2, 0.6 * px, [0.75, 0.6, 1], 0.8, 5 * px)
-          if (!game.maxed(id) && s.phase >= c.phase && this.z > 16) {
-            const can = game.canBuy(id)
-            g.ring(st.x, st.y, size + 5 * px, 0.6 * px, can ? GOLD : LINE, can ? 0.7 : 0.2, can ? 5 * px : 0)
-          }
-        } else {
+    sky.stars.forEach((st, i) => {
+      const state = states[i]
+      if (!state) return
+      const id = `${c.id}.${i}`
+      const sel = this.picked?.kind === 'star' && this.picked.con === c.id && this.picked.i === i
+      const tw = 0.85 + 0.15 * Math.sin(g.t * (0.7 + (i % 5) * 0.23) + i * 2.1 + sky.x)
+      if (state === 'near') return g.disc(st.x, st.y, 1.1 * px, LINE, 0.35 * tw)
+      const size = clamp(5.2 - st.mag * 0.72, 2, 5.6) * clamp(this.z / 24, 0.55, 1.35) * px
+      /** More space inside the ring around a selected star that has become two. */
+      let room = 0
+      if (state === 'lit') {
+        const rank = game.rank(id)
+        const own = fuse && burnt(fuse) < fuse.dist[i] ? fuse.old : sign
+        const twin = twins[i]
+        const apart = twin?.apart ?? 0
+        // Up close, a double shows its own colours.
+        const col = own ? mix(starColor(st.bv), own.color, 0.4 * (1 - apart)) : starColor(st.bv)
+        const pop = this.lit.get(id) ?? 0
+        if (gone) return g.disc(st.x, st.y, size * 0.45, [0.25, 0.25, 0.32], 0.8)
+        room = 0.09 * (twin?.again ?? 0)
+        const r = size * (0.85 + 0.12 * rank + pop)
+        if (twin) {
+          this.double(g, st, twin, r, scale(col, 1.6 + pop * 2), tw)
+          if (this.picked?.kind === 'twin' && this.picked.con === c.id && this.picked.i === i) this.select_(g, twin.x, twin.y, size + 11 * px + room)
+        } else g.disc(st.x, st.y, r, scale(col, 1.6 + pop * 2), tw, size * 6 * clamp(this.z / 20, 0.3, 1), 0.65)
+        if (!twin && (size / px > 3.4 || rank > 1)) for (const a of [0, Math.PI / 2]) g.line(st.x - Math.cos(a) * size * 2.6, st.y - Math.sin(a) * size * 2.6, st.x + Math.cos(a) * size * 2.6, st.y + Math.sin(a) * size * 2.6, 0.35 * px, col, 0.5 * tw)
+        if (s.reflected.includes(id)) g.ring(st.x, st.y, size * 2.2, 0.6 * px, [0.75, 0.6, 1], 0.8, 5 * px)
+        if (!game.maxed(id) && s.phase >= c.phase && this.z > 16) {
           const can = game.canBuy(id)
-          const pulse = can ? 0.7 + 0.3 * Math.sin(g.t * 2.6 + i) : 0.5
-          g.disc(st.x, st.y, size * 0.55, can ? GOLD : LINE, can ? 1 : 0.55, can ? 14 * px : 6 * px, 0.4)
-          g.ring(st.x, st.y, size + (can ? 4 + 1.5 * pulse : 3) * px, 0.7 * px, can ? GOLD : LINE, can ? 0.9 * pulse : 0.32, can ? 6 * px : 0)
+          g.ring(st.x, st.y, size + 5 * px, 0.6 * px, can ? GOLD : LINE, can ? 0.7 : 0.2, can ? 5 * px : 0)
         }
-        if (sel) this.select_(g, st.x, st.y, size + 11 * px + room, px)
-      })
-      if ((whole || gone) && this.z > 6) {
-        const low = Math.max(...sky.stars.map((q) => q.y))
-        const k = flash === undefined ? 0 : ease(clamp(flash)) * clamp(5 - flash)
-        g.text(sky.name, sky.x, low + 24 * px, 13 + 9 * k, gone ? [0.3, 0.3, 0.38] : up ? [1, 0.6, 0.9] : mix(tone, [1, 1, 1], 0.3), gone ? 0.5 : 0.6 + 0.4 * k)
+      } else {
+        const can = game.canBuy(id)
+        const pulse = can ? 0.7 + 0.3 * Math.sin(g.t * 2.6 + i) : 0.5
+        g.disc(st.x, st.y, size * 0.55, can ? GOLD : LINE, can ? 1 : 0.55, can ? 14 * px : 6 * px, 0.4)
+        g.ring(st.x, st.y, size + (can ? 4 + 1.5 * pulse : 3) * px, 0.7 * px, can ? GOLD : LINE, can ? 0.9 * pulse : 0.32, can ? 6 * px : 0)
       }
+      if (sel) this.select_(g, st.x, st.y, size + 11 * px + room)
+    })
+    if ((whole || gone) && this.z > 6) {
+      const low = Math.max(...sky.stars.map((q) => q.y))
+      const k = flash === undefined ? 0 : ease(clamp(flash)) * clamp(5 - flash)
+      g.text(sky.name, sky.x, low + 24 * px, 13 + 9 * k, gone ? [0.3, 0.3, 0.38] : up ? [1, 0.6, 0.9] : mix(tone, [1, 1, 1], 0.3), gone ? 0.5 : 0.6 + 0.4 * k)
     }
+  }
 
-    // Gates: where one kind of life becomes another.
+  /** Where one kind of life becomes another. */
+  private gates(g: Gfx, signs: Map<string, Emblem>) {
+    const { px } = this
+    const { s } = this.game
+    const opened = this.game.gate()
+    const gates = Object.keys(s.stars).filter((k) => k.startsWith('gate.'))
     for (const id of [...gates, ...(opened && s.phase > 1 ? [opened.id] : [])]) {
       const p = SKY[id]
-      if (!p || !inView(p.x, p.y, 4)) continue
+      if (!p || !this.inView(g, p, 4)) continue
       const past = !!s.stars[id]
       const ready = !past && opened!.ready
       const can = ready && s.energy >= opened!.cost
@@ -511,35 +540,33 @@ export class SkyMap {
         for (let i = 0; i < 3; i++) g.arc(p.x, p.y, r * (1.6 + i * 0.7), 0.8 * px, g.t * (0.3 + i * 0.13) * (i % 2 ? -1 : 1), TAU * (ready ? 0.7 : 0.25), c, ready ? 0.8 : 0.35, can ? 8 * px : 0)
         g.poly(p.x, p.y, r, 4, g.t * 0.2, scale(c, can ? 1.6 : 0.8), 0.9, 0, 14 * px, can ? 0.7 : 0.25)
       }
-      if (this.picked?.kind === 'gate' && !past) this.select_(g, p.x, p.y, r * 4, px)
+      if (this.picked?.kind === 'gate' && !past) this.select_(g, p.x, p.y, r * 4)
     }
+  }
 
+  private darkStars(g: Gfx) {
+    const { px } = this
+    const { s } = this.game
+    if (s.cycle < 2) return
     g.alpha = this.bright('dark')
-    if (s.cycle > 1)
-      for (const d of DARK_STARS) {
-        const own = s.dark.includes(d.id)
-        const open = game.darkOpen(d.id)
-        const p = SKY[`dark.${d.id}`]
-        if ((!own && !open) || !inView(p.x, p.y, 5)) continue
-        const r = 11 * px * clamp(this.z / 24, 0.8, 1.4)
-        const can = open && s.echoes >= d.cost
-        g.disc(p.x, p.y, r, [0, 0, 0], 1, 0, 0, 1)
-        g.ring(p.x, p.y, r, 0.9 * px, own ? [0.85, 0.6, 1] : can ? GOLD : [0.5, 0.4, 0.75], own ? 1 : 0.5 + 0.4 * Math.sin(g.t * 2), 16 * px, own ? 0.7 : 0.4)
-        for (let i = 0; i < 3; i++) g.arc(p.x, p.y, r * (1.35 + i * 0.22), 0.5 * px, -g.t * (0.5 - i * 0.12) + i * 2, 1.6, [0.7, 0.5, 1], 0.5)
-        g.text(d.name, p.x, p.y + r + 16 * px, 13, [0.8, 0.68, 1], 0.9)
-        if (this.picked?.kind === 'dark' && this.picked.id === d.id) this.select_(g, p.x, p.y, r * 1.9, px)
-      }
-    g.alpha = 1
-    if (this.shock) {
-      const k = this.shock.t / 0.8
-      g.ring(this.shock.x, this.shock.y, (8 + 130 * ease(k)) * px, (3 * (1 - k) + 0.3) * px, this.shock.color, 1 - k, 14 * px, 0.6)
+    for (const d of DARK_STARS) {
+      const own = s.dark.includes(d.id)
+      const open = this.game.darkOpen(d.id)
+      const p = SKY[`dark.${d.id}`]
+      if ((!own && !open) || !this.inView(g, p, 5)) continue
+      const r = 11 * px * clamp(this.z / 24, 0.8, 1.4)
+      const can = open && s.echoes >= d.cost
+      g.disc(p.x, p.y, r, [0, 0, 0], 1, 0, 0, 1)
+      g.ring(p.x, p.y, r, 0.9 * px, own ? [0.85, 0.6, 1] : can ? GOLD : [0.5, 0.4, 0.75], own ? 1 : 0.5 + 0.4 * Math.sin(g.t * 2), 16 * px, own ? 0.7 : 0.4)
+      for (let i = 0; i < 3; i++) g.arc(p.x, p.y, r * (1.35 + i * 0.22), 0.5 * px, -g.t * (0.5 - i * 0.12) + i * 2, 1.6, [0.7, 0.5, 1], 0.5)
+      g.text(d.name, p.x, p.y + r + 16 * px, 13, [0.8, 0.68, 1], 0.9)
+      if (this.picked?.kind === 'dark' && this.picked.id === d.id) this.select_(g, p.x, p.y, r * 1.9)
     }
-    this.bursts.draw(g)
-    this.edge(g, px)
   }
 
   /** Point to stars that are ready but out of view. */
-  private edge(g: Gfx, px: number) {
+  private edge(g: Gfx) {
+    const { px } = this
     if (g.t - this.counted > 0.4 || g.t < this.counted) {
       this.counted = g.t
       this.ready = this.game.affordable()
@@ -549,7 +576,7 @@ export class SkyMap {
     const x1 = g.w - 26
     const y0 = 92
     const y1 = g.h - this.inset.bottom - 96
-    const near = new Map<string, { x: number; y: number; d: number }>()
+    const near = new Map<string, Point & { d: number }>()
     const seen = new Set<string>()
     for (const id of this.ready) {
       const [con, i] = id.split('.')
@@ -577,7 +604,8 @@ export class SkyMap {
   }
 
   /** A star that has come apart into two, and those perhaps into two again. */
-  private double(g: Gfx, star: Point, twin: NonNullable<ReturnType<SkyMap['twin']>>, r: number, c: RGB, a: number, px: number) {
+  private double(g: Gfx, star: Point, twin: NonNullable<ReturnType<SkyMap['twin']>>, r: number, c: RGB, a: number) {
+    const { px } = this
     const { again } = twin
     const big = 1 + 0.5 * twin.apart
     const one = (p: Point, r: number, c: RGB, way: Point = { x: 0, y: 0 }) => {
@@ -592,10 +620,12 @@ export class SkyMap {
   private emblem(g: Gfx, { icon, color }: Emblem, x: number, y: number, r: number, a: number, w: number) {
     for (const [x0, y0, x1, y1] of strokes(icon)) g.line(x + x0 * r, y + y0 * r, x + x1 * r, y + y1 * r, w, color, a, w * 6, 0.4)
   }
-  private select_(g: Gfx, x: number, y: number, r: number, px: number) {
+  private select_(g: Gfx, x: number, y: number, r: number) {
+    const { px } = this
     for (let i = 0; i < 4; i++) g.arc(x, y, r, 0.9 * px, g.t * 0.5 + (i * TAU) / 4, 0.7, [1, 1, 1], 0.9, 4 * px)
   }
-  private dashes(g: Gfx, x0: number, y0: number, x1: number, y1: number, a: number, px: number) {
+  private dashes(g: Gfx, x0: number, y0: number, x1: number, y1: number, a: number) {
+    const { px } = this
     const L = Math.hypot(x1 - x0, y1 - y0) * this.z
     const n = Math.min(60, Math.floor(L / 9))
     for (let i = 1; i < n; i++) g.disc(x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n, 0.8 * px, LINE, a)
@@ -627,7 +657,7 @@ export class SkyMap {
   /** Whatever can be tapped at this place on screen. */
   private at(sx: number, sy: number, reach: number): Pick | null {
     let best: Node | null = null
-    const sets = this.game.powers().filter((x) => x.id.startsWith('set.')).map((x): Node => ({ pick: { kind: 'power', id: x.id, k: Math.max(0, x.side) }, ...SKY[hub(x.id)] }))
+    const sets = this.game.powers().filter((x) => isSet(x.id)).map((x): Node => ({ pick: { kind: 'power', id: x.id, k: Math.max(0, x.side) }, ...SKY[hub(x.id)] }))
     for (const n of this.g ? [...this.nodes(), ...sets] : []) {
       const q = this.g!.toScreen(n.x, n.y)
       const d = Math.hypot(q.x - sx, q.y - sy)
@@ -706,6 +736,6 @@ function along(stars: Point[], edges: [number, number][], from: number): number[
   return dist
 }
 
-function nearest(list: { x: number; y: number }[], to: { x: number; y: number }) {
+function nearest(list: Point[], to: Point) {
   return list.reduce((a, b) => (Math.hypot(b.x - to.x, b.y - to.y) < Math.hypot(a.x - to.x, a.y - to.y) ? b : a))
 }
