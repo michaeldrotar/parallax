@@ -306,7 +306,13 @@ summary { color: var(--dim); font-size: 14px; padding: 9px 10px; cursor: pointer
 .volume .btn[aria-pressed='false'] { color: var(--faint); }
 .darkstar b { font: 500 17px/1.3 var(--serif); display: block; }
 .darkstar small { color: var(--dim); font-size: 14px; }
-.modal a { color: var(--tint); }
+.modal a:not(.btn) { color: var(--tint); }
+.modal a.btn { display: inline-flex; align-items: center; color: inherit; text-decoration: none; }
+/* Where the game is kept, at the top of the settings. */
+.online { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.online .btn { flex: none; white-space: nowrap; }
+.version { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; text-align: left; }
+.version small { color: var(--dim); font-size: 13px; }
 
 .shell > .hud, .shell > .corner, .shell > .dock, .shell > .hint { transition: opacity 1.2s; }
 .shell.quiet > :is(.hud, .corner, .dock, .hint) { opacity: 0; pointer-events: none; }

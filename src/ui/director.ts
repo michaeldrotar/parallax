@@ -5,6 +5,7 @@ import { ASIDES, FALLING, STORY } from '../data/story'
 import { BRIEF, CON, SKY, type Away } from '../core/game'
 import { everything } from '../core/free'
 import { report } from '../core/report'
+import type { Save } from '../core/save'
 import type { PhaseId } from '../core/types'
 import { app, redraw } from './app'
 import { letGo } from './saved'
@@ -207,6 +208,14 @@ export function playFree(p: PhaseId) {
 /** Back to the player's own game. */
 export function goHome() {
   greet(app.game.resume())
+  cut()
+}
+
+/** Go on with a save from the player's account, or with a new game. */
+export function carryOn(s: Save) {
+  app.game.become(s)
+  app.away = null
+  greet(app.game.away())
   cut()
 }
 

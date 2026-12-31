@@ -17,6 +17,7 @@ import { follow } from './ui/counts'
 import { direct, greet, toast } from './ui/director'
 import { Elsewhere } from './ui/elsewhere'
 import { press } from './ui/keys'
+import { startOnline } from './ui/online'
 import { poll, putDown } from './ui/pad'
 import { letGo, runSaved } from './ui/saved'
 import { mine, sit } from './ui/seat'
@@ -89,7 +90,7 @@ function start() {
 
   let lost = false
   const save = () => {
-    if (!app.sealed && mine()) app.warn = store(game.own, game.home && game.s) ? (lost ? 'Reload to restore the picture.' : '') : 'Can’t save here. Copy your code in Settings.'
+    if (!app.sealed && Date.now() > app.held && mine()) app.warn = store(game.own, game.home && game.s) ? (lost ? 'Reload to restore the picture.' : '') : 'Can’t save here. Copy your code in Settings.'
   }
   if (unread) toast('Couldn’t read your last save', 'It’s been set aside. A new game has begun.')
   ;(app as any).save = save
@@ -131,6 +132,8 @@ function start() {
 
   document.addEventListener('visibilitychange', () => document.hidden && save())
   addEventListener('pagehide', save)
+  // After those two, so that an account is sent what they have saved.
+  if (!app.dev) void startOnline()
 }
 
 /** Previews are only for admins and for local copies. To anyone else `?dev` means nothing: https://github.com/michaeldrotar/stay-put-games#admin-pages */

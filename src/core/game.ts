@@ -525,6 +525,13 @@ export class Game {
     return this.away()
   }
 
+  /** Go on with another save, wherever the player is now. */
+  become(s: Save) {
+    this.home = null
+    this.swap(s)
+    if (s.era < 3) this.convert()
+  }
+
   /** Whether a star or a whole constellation is switched on in free play. */
   isOn(id: string): boolean {
     const [con, i] = id.split('.')

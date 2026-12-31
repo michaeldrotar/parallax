@@ -1,3 +1,5 @@
+import { apart } from './core/apart'
+
 /**
  * Browsers keep saves per address, so when the game moves, the old address sends them along
  * in the link, and the new one puts them in place before the game reads them. The game has
@@ -72,6 +74,7 @@ export function take({ from, done, trust, replace }: Move, hash: string, referre
     for (const [k, v] of entries) box.setItem(k, v)
     // Free play belongs to the save beside it.
     if (saves[SAVE] && !saves[FREE]) box.removeItem(FREE)
+    if (saves[SAVE]) apart(box)
   }
   box.setItem(done, '1')
   return rest
