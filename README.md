@@ -89,7 +89,7 @@ Achievements, in [`src/data/firsts.ts`](src/data/firsts.ts), each add 2% to all 
 | `src/phases` | One folder per phase: engine, scene and panel |
 | `src/scenes`, `src/gfx` | Scene host and the WebGL 2 renderer |
 | `src/ui` | Interface, star map and story |
-| `src/audio` | Synthesised sound, and the composer that writes each phase's music as it plays |
+| `src/audio` | Synthesised sound, and what each phase's music is made of |
 | `src/site`, `index.html`, `privacy/index.html` | The front page and the privacy page |
 
 `npm test` runs the tests, `npm run engine -- 5` prints how one phase's engine grows, `npm run sky` rebuilds the map from `scripts/figures.json`, and `npm run media` records the front page's videos and `public/media/demo.mp4`, the demo that the [Stay Put Games](https://www.stayputgames.com) homepage plays.
