@@ -4,14 +4,13 @@ import { COMPANIONS } from '../core/game'
 import { CON } from '../core/stars'
 import type { PhaseId } from '../core/types'
 import { PHASES } from '../scenes/scene'
-import { app, redraw, useLive } from './app'
+import { app, redraw } from './app'
 import { visit } from './director'
 import { Bar, Button, Dialog, Section, Stat } from './kit'
 import { skyMap } from './skyview'
 
 /** Everything that only a second life brings. */
 export function Dream() {
-  useLive(2)
   const g = app.game
   const s = g.s
   const now = g.now()

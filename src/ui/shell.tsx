@@ -6,7 +6,7 @@ import { BRIEF } from '../core/game'
 import { pagesOf } from '../phases'
 import { rgbCss } from '../gfx/gfx'
 import { PHASES } from '../scenes/scene'
-import { app, redraw, show, toggleSky, useLive, wide, zoom, type View } from './app'
+import { amount, app, redraw, show, toggleSky, useLive, wide, zoom, type View } from './app'
 import { DevBar } from './dev'
 import { EXPLAINED, goHome, visit } from './director'
 import { Dream } from './dream'
@@ -55,7 +55,6 @@ export function Shell() {
   const open = app.view === 'panel' && pages.length > 0 && !app.sky
   useFree(open)
   const awake = g.free || s.phase > 1 || (s.count.hits ?? 0) >= 2
-  const sci = s.settings.sci
   const affordable = useAffordable()
   const x = g.auto ? g.engine() : null
   const mat = x?.e.material
@@ -98,13 +97,13 @@ export function Shell() {
       </div>}
       {awake && !g.free && (
         <div class="hud" data-tour="energy">
-          <div class="energy">{num(s.energy, sci)}</div>
+          <div class="energy">{amount(s.energy)}</div>
           <div class="sub">
-            <span>{num(g.rate() * (g.auto ? g.pace() : 1), sci)}/s</span>
+            <span>{amount(g.rate() * (g.auto ? g.pace() : 1))}/s</span>
             {g.playRate > 1.5 && <span class="flow" title="Extra progress from playing">×{Math.round(1 + g.playRate)} by hand</span>}
           </div>
-          {mat && <div class="sub mat">{num(mat.amount(x!.l), sci)} {mat.name.toLowerCase()}</div>}
-          {feat && <div class="sub feat-now"><I.Star /> {feat.text} · {num(feat.have, sci)}</div>}
+          {mat && <div class="sub mat">{amount(mat.amount(x!.l))} {mat.name.toLowerCase()}</div>}
+          {feat && <div class="sub feat-now"><I.Star /> {feat.text} · {amount(feat.have)}</div>}
           {gate && gate.ready && s.phase > 1 && (
             <div class="gateline" title={gate.name}>
               <i style={{ width: `${Math.min(100, (100 * Math.log10(1 + s.energy)) / Math.log10(1 + gate.cost))}%` }} />
@@ -113,7 +112,7 @@ export function Shell() {
           <div class="buffs">
             {app.warn && <span class="bad">{app.warn}</span>}
             {notice() && <span class="bad">{notice()}</span>}
-            {s.crossed && <span>Far side · {num(s.shadow, sci)} shadow</span>}
+            {s.crossed && <span>Far side · {amount(s.shadow)} shadow</span>}
           </div>
         </div>
       )}
@@ -168,6 +167,7 @@ const moved = () => void app.game.s.moves++
 /** What a phase has to build and tend, a page at a time. */
 function Panel({ title, pages, children }: { title: string; pages: Page[]; children: ComponentChildren }) {
   const g = app.game
+  const { l } = g.engine()!
   const at = pages.find((p) => p.id === app.pages[g.s.phase]) ?? pages[0]
   return (
     <aside class="panel" aria-label={title}>
@@ -175,8 +175,8 @@ function Panel({ title, pages, children }: { title: string; pages: Page[]; child
         <h2>{title}</h2>
         <span class="row">{children}<Close /></span>
       </header>
-      {pages.length > 1 && <Tabs label={title} at={at.id} go={(id) => { app.pages[g.s.phase] = id; redraw() }} tabs={pages.map((p) => ({ id: p.id, name: p.name, badge: p !== at && p.ready?.(g) }))} />}
-      <div class="body" key={at.id} onClickCapture={moved} onInputCapture={moved}><at.view /></div>
+      {pages.length > 1 && <Tabs label={title} at={at.id} go={(id) => { app.pages[g.s.phase] = id; redraw() }} tabs={pages.map((p) => ({ id: p.id, name: p.name, badge: p !== at && p.ready?.(g, l) }))} />}
+      <div class="body" key={at.id} onClickCapture={moved} onInputCapture={moved}><at.view g={g} l={l} /></div>
     </aside>
   )
 }
@@ -235,10 +235,9 @@ function Toast() {
 
 function Welcome() {
   const a = app.away!
-  const s = app.game.s
   const close = () => { app.away = null; redraw() }
   return (
-    <Modal title={s.cycle > 1 ? 'Still dreaming' : 'While you were away'} close={close}>
+    <Modal title={app.game.s.cycle > 1 ? 'Still dreaming' : 'While you were away'} close={close}>
       {a.saved > 0 ? (
         <>
           <p class="haul">+{time(a.saved)} <small>saved</small></p>
@@ -247,7 +246,7 @@ function Welcome() {
       ) : (
         <>
           <p class="note">Time away · {time(a.real)}</p>
-          <p class="haul">+{num(a.energy, s.settings.sci)} <small>energy</small></p>
+          <p class="haul">+{amount(a.energy)} <small>energy</small></p>
         </>
       )}
       <Button kind="main" onClick={close}>Continue</Button>

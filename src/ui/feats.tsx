@@ -1,12 +1,11 @@
 import { FEAT } from '../data/feats'
 import { num } from '../core/format'
-import { app, useLive } from './app'
+import { app } from './app'
 import * as I from './icons'
 import { Bar, Section } from './kit'
 
 /** Goals for playing this phase, and what they have brought. */
 export function Feats() {
-  useLive(2)
   const g = app.game
   const all = g.feats()
   if (!all.length) return null

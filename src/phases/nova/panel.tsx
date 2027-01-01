@@ -1,12 +1,12 @@
 import { mult, num, time } from '../../core/format'
 import { rgbCss } from '../../gfx/gfx'
-import { act, app, redraw, useLive } from '../../ui/app'
+import { act, amount, app, redraw } from '../../ui/app'
 import { Bar, Button, Section, Slider } from '../../ui/kit'
 import {
   BLOOM, blooms, canSend, ELEMENTS, elementsOf, feed, feedCost, flying, forecast, gainFrom, hungry, known, LENGTHS, MIXES, NEBULAE, need, novaEngine,
   PARTS, recall, right, send, slots, speed, waveCost, waveTime, wind, type NovaState,
 } from './engine'
-import { earning, type Page } from '../page'
+import { earning, type Page, type View } from '../page'
 import './panel.css'
 
 const SHORT = ['H', 'O', 'S', 'He']
@@ -25,20 +25,16 @@ function Dots({ mix }: { mix: readonly number[] }) {
   return <span class="nova-dots" role="img" aria-label={words(mix)}>{spread(mix).map((e) => <i style={color(e)} />)}</span>
 }
 
-const state = () => app.game.engine(9)!.l as NovaState
-
-export const NOVA: Page[] = [
+export const NOVA: Page<NovaState>[] = [
   { id: 'bloom', name: 'Nebulae', view: Blooms, on: (g) => g.free },
-  { id: 'waves', name: 'Waves', view: Waves, on: earning, ready: (g) => slots(g) > flying(state()).length && state().neb.some((_, i) => canSend(g, state(), i, 0)) },
-  { id: 'nebulae', name: 'Nebulae', view: Nebulae, on: earning, ready: (g) => state().neb.some((x, i) => x.lv > 0 && hungry(x) && state().ejecta >= feedCost(g, state(), i)) },
+  { id: 'waves', name: 'Waves', view: Waves, on: earning, ready: (g, l) => slots(g) > flying(l).length && l.neb.some((_, i) => canSend(g, l, i, 0)) },
+  { id: 'nebulae', name: 'Nebulae', view: Nebulae, on: earning, ready: (g, l) => l.neb.some((x, i) => x.lv > 0 && hungry(x) && l.ejecta >= feedCost(g, l, i)) },
 ]
 
 const Empty = () => <p class="note">The gas is still too bright to see through.</p>
 
 /** Free play: how far each nebula has come. */
-function Blooms() {
-  useLive(4)
-  const l = state()
+function Blooms({ l }: View<NovaState>) {
   if (!l.neb.length) return <Empty />
   return (
     <Section title="Nebulae" aside="from dark to full bloom">
@@ -52,11 +48,7 @@ function Blooms() {
   )
 }
 
-function Waves() {
-  useLive(4)
-  const g = app.game
-  const l = state()
-  const sci = g.s.settings.sci
+function Waves({ g, l }: View<NovaState>) {
   if (!l.neb.length) return <Empty />
 
   const to = Math.min(draft.to, l.neb.length - 1)
@@ -78,7 +70,7 @@ function Waves() {
 
   return (
     <>
-      <Section title={free > 0 ? (free === 1 ? 'One wave to send' : `${free} waves to send`) : 'Every wave is out'} aside={`${num(flow * 3600, sci)} ejecta an hour`}>
+      <Section title={free > 0 ? (free === 1 ? 'One wave to send' : `${free} waves to send`) : 'Every wave is out'} aside={`${amount(flow * 3600)} ejecta an hour`}>
         <p class="note">Each nebula has a favourite mix of six parts. Order doesn’t matter. The closer your match, the faster it grows.</p>
         <div class="nova-grid" role="group" aria-label="Nebula">
           {l.neb.map((x, i) => {
@@ -124,7 +116,7 @@ function Waves() {
         ) : (
           <button type="button" class="btn main nova-send" disabled={!canSend(g, l, to, draft.len)} onClick={act(() => send(g, l, to, mix, draft.len))}>
             <span>{free <= 0 ? 'Every wave is out' : l.ejecta < cost ? `Enough in ${time((cost - l.ejecta) / flow)}` : `Send · ${light} output`}</span>
-            <span class="price">{num(cost, sci)}</span>
+            <span class="price">{amount(cost)}</span>
           </button>
         )}
         {!there && <p class="note">{draft.len === 0 ? 'Try a short wave to test a mix.' : 'Long waves give more growth, especially with a close match.'}</p>}
@@ -143,7 +135,7 @@ function Waves() {
         {n.lv > 0 && (
           <button type="button" class="btn nova-send" disabled={!hungry(n) || l.ejecta < price} onClick={act(() => feed(g, l, to))}>
             <span>{hungry(n) ? `Feed · ${gain(gainFrom(g, l, to, n.lv, n.fed + 1))} output` : 'Full until its next level'}</span>
-            <span class="price">{hungry(n) ? num(price, sci) : ''}</span>
+            <span class="price">{hungry(n) ? amount(price) : ''}</span>
           </button>
         )}
       </div>
@@ -151,11 +143,7 @@ function Waves() {
   )
 }
 
-function Nebulae() {
-  useLive(4)
-  const g = app.game
-  const l = state()
-  const sci = g.s.settings.sci
+function Nebulae({ g, l }: View<NovaState>) {
   if (!l.neb.length) return <Empty />
   const pick = (i: number) => {
     draft.to = i
@@ -163,7 +151,7 @@ function Nebulae() {
     redraw()
   }
   return (
-    <Section title="Nebulae" aside={`${num(l.ejecta, sci)} ejecta`}>
+    <Section title="Nebulae" aside={`${amount(l.ejecta)} ejecta`}>
       {l.neb.map((x, i) => {
         const c = feedCost(g, l, i)
         return (
@@ -174,7 +162,7 @@ function Nebulae() {
             </button>
             {x.lv > 0 && (
               <Button repeat disabled={!hungry(x) || l.ejecta < c} onClick={act(() => feed(g, l, i))}>
-                {hungry(x) ? <>Feed {gain(gainFrom(g, l, i, x.lv, x.fed + 1))} <span class="price">{num(c, sci)}</span></> : 'Full'}
+                {hungry(x) ? <>Feed {gain(gainFrom(g, l, i, x.lv, x.fed + 1))} <span class="price">{amount(c)}</span></> : 'Full'}
               </Button>
             )}
             {x.lv > 0 && <span class="note">{NEBULAE[i].trait(blooms(x.lv))}</span>}
