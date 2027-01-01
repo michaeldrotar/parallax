@@ -1,30 +1,23 @@
 import { useState } from 'preact/hooks'
-import type { Game } from '../../core/game'
 import { mult, num, pct, time } from '../../core/format'
 import { rgbCss } from '../../gfx/gfx'
-import { act, app, useLive } from '../../ui/app'
+import { act, amount, app } from '../../ui/app'
 import { Button, Section, Slider } from '../../ui/kit'
 import { autoKinds, BATCH, buy, collapse, drive, fall, gain, gatheringEngine, heat, herding, KINDS, kinds, pace, pack, power, price, quote, step as stepUp, type GatheringState } from './engine'
-import { earning, type Page } from '../page'
+import { earning, type Page, type View } from '../page'
 import './panel.css'
 
 const AMOUNTS = [1, 10, 1000] as const
 
-export const GATHERING: Page[] = [
+export const GATHERING: Page<GatheringState>[] = [
   { id: 'core', name: 'Core', view: Core, on: (g) => g.free },
   { id: 'cloud', name: 'Cloud', view: Cloud, on: earning },
   { id: 'spin', name: 'Spin', view: Spin, on: earning },
 ]
 
-const state = (g: Game) => g.engine(6)!.l as GatheringState
-
 /** What falls in, and when to let it all go. */
-function Cloud() {
-  useLive(4)
-  const [amount, setAmount] = useState<number>(1)
-  const g = app.game
-  const l = state(g)
-  const sci = g.s.settings.sci
+function Cloud({ g, l }: View<GatheringState>) {
+  const [many, setMany] = useState<number>(1)
   const n = kinds(g)
   const more = gain(g, l)
   const now = pace(g, l)
@@ -39,36 +32,36 @@ function Cloud() {
 
   return (
     <>
-      <Section title="Collapse" aside={l.density > 0 && `${num(l.density, sci)} density · kinds ${mult(drive(l.density))}`}>
+      <Section title="Collapse" aside={l.density > 0 && `${amount(l.density)} density · kinds ${mult(drive(l.density))}`}>
         <div class="card">
           <Curve l={l} />
           <div class="gathering-line">
             <span>{advice}</span>
-            <span class="gathering-num">{num(now * 3600, sci)} an hour</span>
+            <span class="gathering-num">{amount(now * 3600)} an hour</span>
           </div>
           <Button kind="main" disabled={more < 0.5} onClick={act(() => collapse(g, l))}>
             <span class="gathering-fall">
               <b>Collapse</b>
-              <span>+{num(more, sci)} density · +{hotter < 1.1 ? ((hotter - 1) * 100).toFixed(1) : num((hotter - 1) * 100)}% output</span>
+              <span>+{amount(more)} density · +{hotter < 1.1 ? ((hotter - 1) * 100).toFixed(1) : num((hotter - 1) * 100)}% output</span>
             </span>
           </Button>
           {l.collapses < 3 && <p class="note">Collapse resets dust and matter. You keep the density, so the next cloud grows faster and the core burns hotter.</p>}
         </div>
       </Section>
 
-      <Section title={`${num(gatheringEngine.material!.rate(g, l), sci)} dust a second`} aside={
+      <Section title={`${amount(gatheringEngine.material!.rate(g, l))} dust a second`} aside={
         <span class="gathering-seg" role="group" aria-label="How many to buy">
           {AMOUNTS.map((a) => (
-            <button type="button" aria-pressed={amount === a} onClick={() => setAmount(a)}>{a === 1000 ? 'Max' : `×${a}`}</button>
+            <button type="button" aria-pressed={many === a} onClick={() => setMany(a)}>{a === 1000 ? 'Max' : `×${a}`}</button>
           ))}
         </span>
       }>
         <div class="gathering-kinds">
           {KINDS.slice(0, n).map((kind, i) => {
-            const q = quote(g, l, i, amount)
-            const whole = amount === 1000 ? Math.max(1, q.n) : amount
-            const cost = amount === 1000 && q.n ? q.cost : (price(g, l, i) * (kind.ratio ** whole - 1)) / (kind.ratio - 1)
-            const can = amount === 1000 ? q.n > 0 : q.n === amount
+            const q = quote(g, l, i, many)
+            const whole = many === 1000 ? Math.max(1, q.n) : many
+            const cost = many === 1000 && q.n ? q.cost : (price(g, l, i) * (kind.ratio ** whole - 1)) / (kind.ratio - 1)
+            const can = many === 1000 ? q.n > 0 : q.n === many
             const herded = l.herd === i
             const step = l.bought[i] % BATCH
             const makes = l.own[i] * power(g, l, i)
@@ -78,18 +71,18 @@ function Cloud() {
                   <i style={{ background: rgbCss(kind.color) }} />
                   <span class="gathering-name">
                     <b>{kind.name}</b>
-                    <span>{num(l.own[i], sci)}</span>
+                    <span>{amount(l.own[i])}</span>
                     {herded && <em>{mult(herding(g))}</em>}
                   </span>
-                  <span class="gathering-makes">{num(makes, sci)} {i ? KINDS[i - 1].name.toLowerCase() : 'dust'}/s</span>
+                  <span class="gathering-makes">{amount(makes)} {i ? KINDS[i - 1].name.toLowerCase() : 'dust'}/s</span>
                   <span class="gathering-pips" title={`${BATCH - step} more and each makes ${mult(stepUp(g))}`}>
                     <i style={{ width: `${(100 * step) / BATCH}%` }} />
                   </span>
                 </button>
-                <Button repeat disabled={!can} label={`Buy ${whole} ${kind.name.toLowerCase()}`} onClick={act(() => { if (amount === 1000 || quote(g, l, i, amount).n === amount) buy(g, l, i, amount) })}>
+                <Button repeat disabled={!can} label={`Buy ${whole} ${kind.name.toLowerCase()}`} onClick={act(() => { if (many === 1000 || quote(g, l, i, many).n === many) buy(g, l, i, many) })}>
                   <span class="gathering-buy">
                     <span>+{whole}</span>
-                    <span class="price">{num(cost, sci)}</span>
+                    <span class="price">{amount(cost)}</span>
                   </span>
                 </Button>
               </div>
@@ -103,10 +96,7 @@ function Cloud() {
 }
 
 /** How the cloud turns, and what runs by itself. */
-function Spin() {
-  useLive(4)
-  const g = app.game
-  const l = state(g)
+function Spin({ g, l }: View<GatheringState>) {
   const n = kinds(g)
   const auto = autoKinds(g)
   const turning = Math.abs(l.spin - l.want) > 0.02
@@ -146,9 +136,7 @@ function Spin() {
 }
 
 /** In free play the cloud has nothing to earn, only a core to look at. */
-function Core() {
-  useLive(4)
-  const l = state(app.game)
+function Core({ l }: View<GatheringState>) {
   const HOT = 55
   return (
     <Section title="Core">

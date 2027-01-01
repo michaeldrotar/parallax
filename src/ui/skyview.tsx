@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact'
-import { useEffect, useRef } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks'
 import { DARK_STARS } from '../data/constellations'
 import { EMBLEMS } from '../data/emblems'
 import { TWINS } from '../data/twins'
@@ -10,7 +10,7 @@ import { CON, CONS, STAR } from '../core/stars'
 import type { PhaseId } from '../core/types'
 import { rgbCss } from '../gfx/gfx'
 import { PHASES } from '../scenes/scene'
-import { app, redraw, useLive, wide, zoom } from './app'
+import { amount, app, redraw, wide, zoom } from './app'
 import { toast } from './director'
 import * as I from './icons'
 import { Key } from './key'
@@ -229,7 +229,7 @@ function act(p: Pick | null): Act | null {
     const ids = p.kind === 'all' ? everyCon(ui.tab) : [p.id]
     return { name: `Turn ${p.kind === 'all' ? 'all ' : ''}${lit(ids) < ids.length ? 'on' : 'off'}`, can: true, go: () => flip(ids) }
   }
-  const cost = (c: number) => ({ price: num(c, s.settings.sci), can: s.energy >= c, wait: s.energy < c && g.rate() > 0 ? soon(g.wait(c)) : undefined })
+  const cost = (c: number) => ({ price: amount(c), can: s.energy >= c, wait: s.energy < c && g.rate() > 0 ? soon(g.wait(c)) : undefined })
   switch (p?.kind) {
     case 'star': {
       const con = conOf(p)!
@@ -319,7 +319,6 @@ export function skyKey(e: KeyboardEvent): boolean {
 }
 
 export function SkyView() {
-  useLive(4)
   const g = app.game
   const s = g.s
   const m = skyMap()
@@ -347,13 +346,14 @@ export function SkyView() {
     m.open()
     // At the top of the stars, unless it was the powers that were asked for, or something on the map is still selected.
     if ((g.free || g.starCount) && !(m.picked && (ui.onMap || power(m.picked)) && rows().some((p) => same(p, m.picked)))) choose(first())
-    return () => {
-      const x = power(m.picked)
-      if (x) g.see([x])
-      app.host.overlay = null
-      m.hover = null
-      ui.tie = null
-    }
+  }, [])
+  // The map goes together with its list. An effect would only end after the next frame.
+  useLayoutEffect(() => () => {
+    const x = power(m.picked)
+    if (x) g.see([x])
+    app.host.overlay = null
+    m.hover = null
+    ui.tie = null
   }, [])
 
   return (
@@ -362,8 +362,8 @@ export function SkyView() {
         <Button kind="quiet" onClick={close} label="Back to the game" title="Back (E)"><I.Back /> <Key pad="back" /></Button>
         <div>
           {g.free ? <b>Free play</b> : <>
-          <b class="price">{num(s.energy, s.settings.sci)}</b>
-          <span class="note"> {num(g.rate() * (g.auto ? g.pace() : 1), s.settings.sci)}/s{s.cycle > 1 ? ` · ${s.echoes} ${s.echoes === 1 ? 'echo' : 'echoes'}` : ''}</span>
+          <b class="price">{amount(s.energy)}</b>
+          <span class="note"> {amount(g.rate() * (g.auto ? g.pace() : 1))}/s{s.cycle > 1 ? ` · ${s.echoes} ${s.echoes === 1 ? 'echo' : 'echoes'}` : ''}</span>
           </>}
         </div>
       </header>

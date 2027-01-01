@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useRef } from 'preact/hooks'
+import { mult } from '../core/format'
 import type { RGB } from '../gfx/gfx'
 import { rgbCss } from '../gfx/gfx'
 import { app, show } from './app'
@@ -129,3 +130,33 @@ export const RingKeys = ({ of }: { of: string }) =>
   app.pad === null
     ? <p class="keys"><kbd>←</kbd><kbd>→</kbd> {of} <kbd>↑</kbd><kbd>↓</kbd><kbd>Enter</kbd> choose</p>
     : <p class="keys"><Sign of="dpad" /> {of} and choices <Sign of="confirm" /> choose</p>
+
+/** Better or worse. `edge` is the smallest change that counts as either. */
+export const tone = (k: number, edge = 0.004) => (k > 1 + edge ? 'good' : k < 1 - edge ? 'bad' : '')
+
+/** The kinds that fit the open place of a ring: what each does, and what it would change there. */
+export function Kinds<K extends string>({ have, now, marked, put, of, change, edge }: {
+  have: K[]
+  now: K
+  marked: K
+  put: (k: K) => void
+  of: (k: K) => { name: string; text: string; sign: ComponentChildren; color: RGB }
+  change: (k: K) => number
+  edge?: number
+}) {
+  return (
+    <div class="ring-pick">
+      {have.map((k, i) => {
+        const { name, text, sign, color } = of(k)
+        const by = k === now ? 1 : change(k)
+        return (
+          <button key={k} type="button" class={`btn ${k === now ? 'main' : ''} ${marked === k ? 'ring-mark' : ''}`} aria-pressed={k === now} style={{ '--c': rgbCss(color) }} onClick={() => put(k)}>
+            <svg viewBox="-14 -14 28 28" aria-hidden="true">{sign}</svg>
+            <span class="grow"><b>{name} <kbd>{i + 1}</kbd></b><small>{text}</small></span>
+            {k !== now && <em class={tone(by, edge) || 'note'}>{mult(by)}</em>}
+          </button>
+        )
+      })}
+    </div>
+  )
+}

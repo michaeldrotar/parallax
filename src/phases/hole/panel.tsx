@@ -2,36 +2,20 @@ import { useMemo, useState } from 'preact/hooks'
 import { mult, num, pct, time } from '../../core/format'
 import { Game } from '../../core/game'
 import { CON } from '../../core/stars'
-import { app, changed, redraw, useLive } from '../../ui/app'
+import { amount, app, changed, redraw } from '../../ui/app'
 import { fall } from '../../ui/director'
 import { Bar, Button, Section, Slider, Stat } from '../../ui/kit'
 import {
   BURN, LOOSE, PARTS, PART_IDS, buy, canHold, env, flare, flareHours, flareLift, fromDepth, holds, kept, look, partCost, preview, spinRate, toDepth, worth, type HoleState,
 } from './engine'
-import { earning, type Page } from '../page'
+import { earning, type Page, type View } from '../page'
 import './panel.css'
 
-const state = () => app.game.engine(10)!.l as HoleState
-
-export const HOLE: Page[] = [
-  { id: 'give', name: 'Give', view: Offering, on: earning, ready: (g) => g.canFall || (g.edible().length > 0 && g.s.energy >= g.swallowCost()) },
-  { id: 'orbit', name: 'Orbit', view: Orbit, ready: () => state().fill >= 0.999 },
-  { id: 'spin', name: 'Spin', view: Spin, on: earning, ready: () => PART_IDS.some((p) => state().spin >= partCost(state(), p)) },
+export const HOLE: Page<HoleState>[] = [
+  { id: 'give', name: 'Give', view: ({ g }) => (g.canFall ? <Fall g={g} /> : <Give g={g} />), on: earning, ready: (g) => g.canFall || (g.edible().length > 0 && g.s.energy >= g.swallowCost()) },
+  { id: 'orbit', name: 'Orbit', view: (v) => <><Disc {...v} /><Depth {...v} /></>, ready: (_, l) => l.fill >= 0.999 },
+  { id: 'spin', name: 'Spin', view: Parts, on: earning, ready: (_, l) => PART_IDS.some((p) => l.spin >= partCost(l, p)) },
 ]
-
-function Offering() {
-  useLive(4)
-  return app.game.canFall ? <Fall /> : <Give />
-}
-function Orbit() {
-  useLive(4)
-  const l = state()
-  return <><Disc l={l} /><Depth l={l} /></>
-}
-function Spin() {
-  useLive(4)
-  return <Parts l={state()} />
-}
 
 /** What giving up a constellation changes, found by trying it on a copy. */
 function trial(g: Game, id: string) {
@@ -47,8 +31,7 @@ function trial(g: Game, id: string) {
   return { energy: by((x) => x.rate()), pace: by((x) => x.stat('pace')), play: by((x) => x.stat('active')) }
 }
 
-function Give() {
-  const g = app.game
+function Give({ g }: { g: Game }) {
   const s = g.s
   const [picked, pick] = useState('')
   const [all, setAll] = useState(false)
@@ -91,7 +74,7 @@ function Give() {
         <Bar value={s.energy / cost} label="Energy towards the price" />
         <div class="hole-wide">
           <Button kind="main" disabled={short > 0} onClick={() => { if (g.swallow(id)) pick(''); redraw() }}>
-            Let {CON[id].name} fall · <span class="price">{num(cost, s.settings.sci)}</span>
+            Let {CON[id].name} fall · <span class="price">{amount(cost)}</span>
           </Button>
         </div>
         {short > 0 && <p class="note">Enough energy in about {time(short / Math.max(1e-300, g.rate() * g.pace()))}.</p>}
@@ -100,8 +83,7 @@ function Give() {
   )
 }
 
-function Fall() {
-  const g = app.game
+function Fall({ g }: { g: Game }) {
   const n = g.echoGain()
   const left = g.s.dark.includes('white') ? Math.floor(g.stat('keep')) - g.s.keep.length : 0
   return (
@@ -114,8 +96,7 @@ function Fall() {
   )
 }
 
-function Depth({ l }: { l: HoleState }) {
-  const g = app.game
+function Depth({ g, l }: View<HoleState>) {
   const e = env(g)
   const u = toDepth(e, l.r)
   const x = look(e, l.level, l.r, l.flare.left > 0 ? l.flare.k : 0)
@@ -160,11 +141,9 @@ function Depth({ l }: { l: HoleState }) {
   )
 }
 
-function Parts({ l }: { l: HoleState }) {
-  const g = app.game
-  const sci = g.s.settings.sci
+function Parts({ g, l }: View<HoleState>) {
   return (
-    <Section title="Spend spin" aside={`${num(l.spin, sci)} spin, +${num(spinRate(g, l) * g.pace(), sci)}/s`}>
+    <Section title="Spend spin" aside={`${amount(l.spin)} spin, +${amount(spinRate(g, l) * g.pace())}/s`}>
       <div>
         {PART_IDS.map((p) => {
           const c = partCost(l, p)
@@ -172,8 +151,8 @@ function Parts({ l }: { l: HoleState }) {
           return (
             <div class="hole-part" key={p}>
               <h4>{PARTS[p].name}<em>{l.level[p]}</em></h4>
-              <Button repeat disabled={l.spin < c} label={`Raise ${PARTS[p].name}, ${num(c, sci)} spin`} onClick={() => { if (buy(l, p)) { app.sound.note(1 + PART_IDS.indexOf(p) * 2, { vol: 0.22 }); changed() } }}>
-                <span class="price">{num(c, sci)}</span>
+              <Button repeat disabled={l.spin < c} label={`Raise ${PARTS[p].name}, ${amount(c)} spin`} onClick={() => { if (buy(l, p)) { app.sound.note(1 + PART_IDS.indexOf(p) * 2, { vol: 0.22 }); changed() } }}>
+                <span class="price">{amount(c)}</span>
               </Button>
               <p>
                 {PARTS[p].text}
@@ -191,10 +170,8 @@ const Change = ({ k, of }: { k: number; of: string }) => (Math.abs(k - 1) < 0.00
 /** Small steps need a third digit to show at all. */
 const fine = (k: number) => (Math.abs(k - 1) < 0.02 ? `×${k.toFixed(3)}` : mult(k))
 
-function Disc({ l }: { l: HoleState }) {
-  const g = app.game
+function Disc({ g, l }: View<HoleState>) {
   const pace = g.pace()
-  const sci = g.s.settings.sci
   const got = spinRate(g, l) * flareHours(g, l) * 3600
   const full = l.fill >= 0.999
   return (
@@ -207,7 +184,7 @@ function Disc({ l }: { l: HoleState }) {
       </p>
       <div class="hole-wide">
         <Button kind={full ? 'main' : ''} disabled={l.fill < 0.05} onClick={() => { flare(g, l); app.sound.chime(3, 4, 0.4); changed() }}>
-          Release · {!g.free && `${num(got, sci)} spin, `}{mult(flareLift(g, l.fill ** 1.6))} for {time(BURN / pace)}
+          Release · {!g.free && `${amount(got)} spin, `}{mult(flareLift(g, l.fill ** 1.6))} for {time(BURN / pace)}
         </Button>
       </div>
       {!g.free && <button type="button" class="hole-toggle" aria-pressed={l.loose} onClick={() => { l.loose = !l.loose; changed() }}>

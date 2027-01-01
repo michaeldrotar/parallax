@@ -2,13 +2,13 @@ import type { ComponentChildren } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { num } from '../../core/format'
 import { rgbCss } from '../../gfx/gfx'
-import { app, changed, useLive } from '../../ui/app'
-import { Button, Section, Stat } from '../../ui/kit'
+import { amount, changed } from '../../ui/app'
+import { Button, Section, Stat, tone } from '../../ui/kit'
 import {
   GRID, KINDS, build, compare, count, known, levelCost, lineThrough, move, place, radius, raise, shine, size, sphereEngine, swapCost, withMove, withPanel,
   type Kind, type SphereState,
 } from './engine'
-import { earning, type Page } from '../page'
+import { earning, type Page, type View } from '../page'
 import './panel.css'
 
 /** A small sign for each panel, drawn in a box from −10 to 10. */
@@ -24,9 +24,10 @@ export const Sign = ({ kind, size: s = 22 }: { kind: Kind; size?: number }) => (
   <svg class="sphere-sign" width={s} height={s} viewBox="-10 -10 20 20" style={{ color: rgbCss(KINDS[kind].color) }} aria-hidden="true">{SIGN[kind]}</svg>
 )
 
+/** The smallest change that is shown as one. */
+const FINE = 0.0004
 /** ×1.24, with a third digit where the change is small. */
 const times = (v: number) => (v > 1e4 ? '×' + num(v) : '×' + (Math.abs(v - 1) < 0.0995 ? v.toFixed(3) : v < 100 ? v.toFixed(2) : num(v)))
-const tone = (v: number) => (v > 1.0004 ? 'good' : v < 0.9996 ? 'bad' : '')
 
 const HEX = [0, 1, 2, 3, 4, 5].map((k) => {
   const a = ((k + 0.5) * Math.PI) / 3
@@ -36,20 +37,15 @@ const hex = (x: number, y: number, r: number) => HEX.map(([a, b]) => `${(x + a *
 /** Drawing units between neighbouring cells. */
 const U = 40
 
-const state = () => app.game.engine(7)!.l as SphereState
-
-export const SPHERE: Page[] = [
+export const SPHERE: Page<SphereState>[] = [
   { id: 'shell', name: 'Shell', view: Shell },
-  { id: 'levels', name: 'Levels', view: Levels, on: earning, ready: (g) => known(g).some((k) => count(state(), k) && state().lattice >= levelCost(g, state(), k)) },
+  { id: 'levels', name: 'Levels', view: Levels, on: earning, ready: (g, l) => known(g).some((k) => count(l, k) && l.lattice >= levelCost(g, l, k)) },
 ]
 
 /** The cell that is open, kept while another page is. */
 let open = -1
 
-function Shell() {
-  useLive(4)
-  const g = app.game
-  const l = state()
+function Shell({ g, l }: View<SphereState>) {
   const n = size(g)
   const R = radius(g)
   const [at, setAt_] = useState(open)
@@ -61,7 +57,6 @@ function Shell() {
   const pick = at < n ? at : -1
   const glow = shine(g, l)
   const kinds = known(g)
-  const sci = g.s.settings.sci
   const here = pick >= 0 ? l.cells[pick] ?? null : null
 
   // Keep the chosen cell in sight above the tray.
@@ -93,8 +88,8 @@ function Shell() {
   return (
     <>
       <div>
-        <Stat label="Output" value={'×' + num(sphereEngine.output(g, l), sci)} hint="Energy multiplier from the shell" />
-        {!g.free && <Stat label="Lattice" value={<>{num(l.lattice, sci)} <span class="sphere-rate">+{num(sphereEngine.material!.rate(g, l), sci)}/s</span></>} hint="Spend lattice to build and upgrade panels" />}
+        <Stat label="Output" value={'×' + amount(sphereEngine.output(g, l))} hint="Energy multiplier from the shell" />
+        {!g.free && <Stat label="Lattice" value={<>{amount(l.lattice)} <span class="sphere-rate">+{amount(sphereEngine.material!.rate(g, l))}/s</span></>} hint="Spend lattice to build and upgrade panels" />}
       </div>
 
       <div class="sphere-map">
@@ -118,7 +113,7 @@ function Shell() {
                 <polygon points={hex(x, y, U * 0.55)} class="sphere-hex" />
                 {heat > 0.04 && <polygon points={hex(x, y, U * 0.47)} class="sphere-heat" style={{ opacity: Math.min(1, heat * 1.15) }} />}
                 {k && <g transform={`translate(${x} ${y}) scale(${change ? 0.7 : 0.95}) translate(0 ${change ? -7 : 0})`}>{SIGN[k]}</g>}
-                {change > 0 && <text x={x} y={y + (k ? 12 : 3)} class={tone(change)}>{times(change).replace(/(\.\d\d)\d$/, '$1')}</text>}
+                {change > 0 && <text x={x} y={y + (k ? 12 : 3)} class={tone(change, FINE)}>{times(change).replace(/(\.\d\d)\d$/, '$1')}</text>}
               </g>
             )
           })}
@@ -136,7 +131,7 @@ function Shell() {
               <div class="sphere-small">{move_ ? 'Choose a destination. Numbers show the change in output.' : describe(here, glow.ease[pick], glow.light[pick])}</div>
             </div>
             {here && <Button onClick={() => setMoving(!moving)}>{moving ? 'Cancel' : 'Move'}</Button>}
-            {here && !moving && <Button label="Remove panel" title={g.free ? undefined : `Gives back ${num(-swapCost(g, l, pick, null), sci)} lattice`} onClick={() => { build(g, l, pick, null); changed() }}>Remove</Button>}
+            {here && !moving && <Button label="Remove panel" title={g.free ? undefined : `Gives back ${amount(-swapCost(g, l, pick, null))} lattice`} onClick={() => { build(g, l, pick, null); changed() }}>Remove</Button>}
           </div>
           {!moving && (
             <div class="sphere-kinds">
@@ -146,10 +141,10 @@ function Shell() {
                 return (
                   <button type="button" key={k} class="btn sphere-kind" disabled={cost > l.lattice} title={KINDS[k].text} onClick={() => { if (build(g, l, pick, k)) changed() }}>
                     <span class="sphere-name"><Sign kind={k} size={18} />{KINDS[k].name}</span>
-                    <span class={tone(c.output)}>{times(c.output)} output</span>
+                    <span class={tone(c.output, FINE)}>{times(c.output)} output</span>
                     {!g.free && <>
-                      <span class={tone(c.lattice)}>{times(c.lattice)} lattice</span>
-                      <span class="price">{cost > 0 ? num(cost, sci) : `${num(-cost, sci)} back`}</span>
+                      <span class={tone(c.lattice, FINE)}>{times(c.lattice)} lattice</span>
+                      <span class="price">{cost > 0 ? amount(cost) : `${amount(-cost)} back`}</span>
                     </>}
                   </button>
                 )
@@ -163,12 +158,8 @@ function Shell() {
   )
 }
 
-function Levels() {
-  useLive(4)
-  const g = app.game
-  const l = state()
+function Levels({ g, l }: View<SphereState>) {
   const kinds = known(g)
-  const sci = g.s.settings.sci
   return (
     <>
       {g.has('d.architect') && (
@@ -181,7 +172,7 @@ function Levels() {
         </label>
       )}
 
-      <Section title={`${num(l.lattice, sci)} lattice`} aside="for every panel of a kind">
+      <Section title={`${amount(l.lattice)} lattice`} aside="for every panel of a kind">
         {kinds.map((k) => {
           const have = count(l, k)
           const up = compare(g, l, l.cells, { ...l.level, [k]: (l.level[k] ?? 0) + 1 })
@@ -194,13 +185,13 @@ function Levels() {
                 <div class="sphere-small">{KINDS[k].text}</div>
                 {have > 0 && (
                   <div class="sphere-gain">
-                    {tone(up.output) && <span class={tone(up.output)}>{times(up.output)} output </span>}
-                    {tone(up.lattice) && <span class={tone(up.lattice)}>{times(up.lattice)} lattice</span>}
+                    {tone(up.output, FINE) && <span class={tone(up.output, FINE)}>{times(up.output)} output </span>}
+                    {tone(up.lattice, FINE) && <span class={tone(up.lattice, FINE)}>{times(up.lattice)} lattice</span>}
                   </div>
                 )}
               </div>
-              <Button repeat disabled={!have || cost > l.lattice} label={`${KINDS[k].gain}, ${num(cost, sci)} lattice`} onClick={() => { if (raise(g, l, k)) changed() }}>
-                <span class="price">{num(cost, sci)}</span>
+              <Button repeat disabled={!have || cost > l.lattice} label={`${KINDS[k].gain}, ${amount(cost)} lattice`} onClick={() => { if (raise(g, l, k)) changed() }}>
+                <span class="price">{amount(cost)}</span>
               </Button>
             </div>
           )

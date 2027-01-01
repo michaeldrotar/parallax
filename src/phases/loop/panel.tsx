@@ -1,25 +1,23 @@
 import { mult, num } from '../../core/format'
 import { rgbCss } from '../../gfx/gfx'
 import { app, changed, useLive } from '../../ui/app'
-import { Button, RingKeys, Section, Stat } from '../../ui/kit'
+import { Button, Kinds, RingKeys, Section, Stat } from '../../ui/kit'
 import { useRing } from '../../ui/ring'
-import { earning, type Page } from '../page'
+import { earning, type Page, type View } from '../page'
 import { ballsInPlay, BEATS, BEAT_IDS, known, levelCost, loopEngine, play, slots, why, worth as worthOf, type Beat, type LoopState } from './engine'
 import './panel.css'
 
-const state = () => app.game.engine(4)!.l as LoopState
 const levels = (l: LoopState) => Object.values(l.level).reduce((a, b) => a + b, 0)
 
-export const LOOP: Page[] = [
+export const LOOP: Page<LoopState>[] = [
   { id: 'beats', name: 'Beats', view: Beats },
-  { id: 'levels', name: 'Strengthen', view: Levels, on: earning, ready: (g) => known(g).some((b) => b !== 'mirror' && state().ring.slice(0, slots(g)).includes(b) && state().tempo >= levelCost(state(), b)) },
+  { id: 'levels', name: 'Strengthen', view: Levels, on: earning, ready: (g, l) => known(g).some((b) => b !== 'mirror' && l.ring.slice(0, slots(g)).includes(b) && l.tempo >= levelCost(l, b)) },
 ]
 
 /** What plays where. */
-function Beats() {
+function Beats({ g, l }: View<LoopState>) {
+  // Often enough to see each beat as it plays.
   useLive(10)
-  const g = app.game
-  const l = state()
   const n = slots(g)
   const now = play(g, l)
   const have = known(g)
@@ -64,19 +62,7 @@ function Beats() {
         <RingKeys of="beats" />
       </div>
       <Section title={`Beat ${at + 1} of ${n} plays`} aside="change in output">
-        <div class="ring-pick">
-          {have.map((b, key) => {
-            const k = change(b)
-            const same = beat(at) === b
-            return (
-              <button key={b} type="button" class={`btn ${same ? 'main' : ''} ${marked === b ? 'ring-mark' : ''}`} aria-pressed={same} onClick={() => put(b)}>
-                <Icon b={b} size={26} />
-                <span class="grow"><b>{BEATS[b].name} <kbd>{key + 1}</kbd></b><small>{why(g, l, at, b)}</small></span>
-                {!same && <em class={k > 1.005 ? 'good' : k < 0.995 ? 'bad' : 'note'}>{mult(k)}</em>}
-              </button>
-            )
-          })}
-        </div>
+        <Kinds have={have} now={beat(at)} marked={marked} put={put} change={change} edge={0.005} of={(b) => ({ ...BEATS[b], text: why(g, l, at, b), sign: <Glyph b={b} /> })} />
         <p class="ring-say">{why(g, l, at, beat(at))}</p>
         <p class="note">Each hit plays the next beat, clockwise from the arrow. The numbers show what each beat is worth.{have.length < BEAT_IDS.length && !g.free ? ' Look to the stars for more beats, and more to play on them.' : ''}</p>
       </Section>
@@ -84,10 +70,7 @@ function Beats() {
   )
 }
 
-function Levels() {
-  useLive(4)
-  const g = app.game
-  const l = state()
+function Levels({ g, l }: View<LoopState>) {
   const n = slots(g)
   const total = play(g, l).total
   /** What one more level would do for the ring as it stands. */
@@ -101,7 +84,7 @@ function Levels() {
           const used = l.ring.slice(0, n).includes(b)
           return (
             <div class="row" key={b}>
-              <Icon b={b} size={24} />
+              <svg viewBox="-14 -14 28 28" width={24} height={24} aria-hidden="true"><Glyph b={b} /></svg>
               <span class="grow">{BEATS[b].name} <span class="note">{l.level[b] ?? 0}</span></span>
               <span class={used ? 'good' : 'note'}>{used ? mult(stronger(b)) : 'not in the ring'}</span>
               <Button repeat disabled={l.tempo < cost} label={`Strengthen ${BEATS[b].name} for ${num(cost)} tempo`} onClick={() => {
@@ -121,8 +104,6 @@ function Levels() {
 }
 
 const worth = (v: number) => (v < 0.05 ? '0' : v < 10 ? v.toFixed(1) : num(v))
-
-const Icon = ({ b, size }: { b: Beat; size: number }) => <svg viewBox="-14 -14 28 28" width={size} height={size} aria-hidden="true"><Glyph b={b} /></svg>
 
 function Glyph({ b }: { b: Beat }) {
   const p = { fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' } as const

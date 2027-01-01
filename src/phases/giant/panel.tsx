@@ -1,44 +1,33 @@
 import { mult, num, pct } from '../../core/format'
 import { rgbCss } from '../../gfx/gfx'
-import { app, changed, redraw, useLive } from '../../ui/app'
+import { amount, app, changed, redraw } from '../../ui/app'
 import { Bar, Button, Section, Slider } from '../../ui/kit'
 import { useState } from 'preact/hooks'
 import {
   after, balancing, better, buy, compare, cost, dredge, ELEMENTS, flow, forSale, giantEngine, haul, LEVEL, lift, settled, settling, shells, spare, UPS,
   type Buy, type GiantState,
 } from './engine'
-import { earning, type Page } from '../page'
+import { earning, type Page, type View } from '../page'
 import './panel.css'
 
 const ROW = 60
-const sci = () => app.game.s.settings.sci
 
-const state = () => app.game.engine(8)!.l as GiantState
-
-export const GIANT: Page[] = [
-  { id: 'layers', name: 'Layers', view: Inside },
-  { id: 'metal', name: 'Metal', view: Metal, on: earning, ready: (g) => forSale(g, state()).some((b) => state().metal >= cost(state(), b)) },
+export const GIANT: Page<GiantState>[] = [
+  { id: 'layers', name: 'Layers', view: (v) => <><Dredge {...v} /><Layers {...v} /></> },
+  { id: 'metal', name: 'Metal', view: Metal, on: earning, ready: (g, l) => forSale(g, l).some((b) => l.metal >= cost(l, b)) },
 ]
 
-function Inside() {
-  useLive(4)
-  const l = state()
-  return <><Dredge l={l} /><Layers l={l} /></>
-}
-function Metal() {
-  useLive(4)
-  const l = state()
+function Metal({ g, l }: View<GiantState>) {
   return (
-    <Section title="Spend Metal" aside={`${num(l.metal, sci())} held`}>
+    <Section title="Spend Metal" aside={`${amount(l.metal)} held`}>
       <div class="giant-list">
-        {forSale(app.game, l).map((b) => <Offer key={b} l={l} b={b} />)}
+        {forSale(g, l).map((b) => <Offer key={b} g={g} l={l} b={b} />)}
       </div>
     </Section>
   )
 }
 
-function Dredge({ l }: { l: GiantState }) {
-  const g = app.game
+function Dredge({ g, l }: View<GiantState>) {
   const n = shells(g)
   const [pick, setPick] = useState(6)
   const depth = pick > n ? 6 : pick
@@ -51,7 +40,7 @@ function Dredge({ l }: { l: GiantState }) {
     <div class="card giant-dredge">
       <div class="row">
         <div class="grow">
-          {g.free ? <b>Lift the ash</b> : <><b class="giant-haul">+{num(got, sci())}</b> Metal</>}
+          {g.free ? <b>Lift the ash</b> : <><b class="giant-haul">+{amount(got)}</b> Metal</>}
           <div class="note">Output after dredging {mult(dip)}</div>
         </div>
         <Button kind="main" disabled={l.calm < 60} onClick={() => { dredge(g, l, depth); changed() }}>Dredge</Button>
@@ -63,7 +52,7 @@ function Dredge({ l }: { l: GiantState }) {
         {[...Array(n).keys(), 5].filter((k, i, a) => a.indexOf(k) === i).map((k) => {
           const d = k === 5 ? 6 : k + 1
           return (
-            <button key={k} class={d === depth ? 'on' : ''} aria-pressed={d === depth} aria-label={`${ELEMENTS[k + 1].name}, ${num(haul(g, l, d), sci())} Metal`} onClick={() => setPick(d)} style={{ '--el': rgbCss(ELEMENTS[k + 1].color) }}>
+            <button key={k} class={d === depth ? 'on' : ''} aria-pressed={d === depth} aria-label={`${ELEMENTS[k + 1].name}, ${amount(haul(g, l, d))} Metal`} onClick={() => setPick(d)} style={{ '--el': rgbCss(ELEMENTS[k + 1].color) }}>
               {ELEMENTS[k + 1].sign}
             </button>
           )
@@ -79,8 +68,7 @@ function Dredge({ l }: { l: GiantState }) {
   )
 }
 
-function Layers({ l }: { l: GiantState }) {
-  const g = app.game
+function Layers({ g, l }: View<GiantState>) {
   const n = shells(g)
   const free = spare(g, l)
   const auto = balancing(g, l)
@@ -136,8 +124,7 @@ function Layers({ l }: { l: GiantState }) {
   )
 }
 
-function Offer({ l, b }: { l: GiantState; b: Buy }) {
-  const g = app.game
+function Offer({ g, l, b }: View<GiantState> & { b: Buy }) {
   const price = cost(l, b)
   const shell = typeof b === 'number'
   const level = shell ? l.shell[b] : l.up[b]
@@ -149,7 +136,7 @@ function Offer({ l, b }: { l: GiantState; b: Buy }) {
         <div class="note">{shell ? `Burn capacity ${mult(LEVEL)}` : UPS[b].text}</div>
       </div>
       <Button repeat disabled={l.metal < price} label={`${shell ? ELEMENTS[b].name + ' shell' : UPS[b].name}, ${num(price)} Metal, ${effect}`} onClick={() => { if (buy(l, b)) changed() }}>
-        <span class="price">{num(price, sci())}</span>
+        <span class="price">{amount(price)}</span>
         <small>{effect}</small>
       </Button>
     </div>

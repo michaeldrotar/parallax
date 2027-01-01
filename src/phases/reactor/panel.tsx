@@ -1,11 +1,11 @@
 import { useState } from 'preact/hooks'
 import { mult, num, pct } from '../../core/format'
 import { rgbCss } from '../../gfx/gfx'
-import { app, changed, useLive } from '../../ui/app'
+import { app, changed } from '../../ui/app'
 import { Key } from '../../ui/key'
-import { Button, RingKeys, Section, Slider } from '../../ui/kit'
+import { Button, Kinds, RingKeys, Section, Slider, tone } from '../../ui/kit'
 import { useRing } from '../../ui/ring'
-import { earning, type Page } from '../page'
+import { earning, type Page, type View } from '../page'
 import {
   MODS, MOD_IDS, across, bestDrive, contained, driveOf, governed, ifLevelled, ifPlaced, ifSwapped, known, levelCost, levelUp, power, reactorEngine, slots, survey, yieldAt,
   type Mod, type ReactorState,
@@ -16,22 +16,18 @@ const OUTER = 138
 const INNER = 94
 const MID = 117
 
-const state = () => app.game.engine(5)!.l as ReactorState
 const fitted = (note: number) => {
   app.sound.note(note, { vol: 0.35 })
   changed()
 }
 
-export const REACTOR: Page[] = [
+export const REACTOR: Page<ReactorState>[] = [
   { id: 'ring', name: 'Ring', view: Ring },
   { id: 'drive', name: 'Drive', view: Drive },
-  { id: 'levels', name: 'Strengthen', view: Levels, on: earning, ready: (g) => known(g).some((m) => state().ring.slice(0, slots(g)).includes(m) && state().flux >= levelCost(g, state(), m)) },
+  { id: 'levels', name: 'Strengthen', view: Levels, on: earning, ready: (g, l) => known(g).some((m) => l.ring.slice(0, slots(g)).includes(m) && l.flux >= levelCost(g, l, m)) },
 ]
 
-function Ring() {
-  useLive(4)
-  const g = app.game
-  const l = state()
+function Ring({ g, l }: View<ReactorState>) {
   const n = slots(g)
   /** The segment that is about to trade places with another. */
   const [from, setFrom] = useState(-1)
@@ -107,21 +103,7 @@ function Ring() {
       </div>
 
       <Section title={swap ? 'Choose a segment to swap with' : `Segment ${at + 1} of ${n} holds`} aside={<Button kind="quiet" onClick={() => setFrom(swap ? -1 : at)}>{swap ? 'Cancel' : <>Swap <Key k="X" pad="left" /></>}</Button>}>
-        {!swap && (
-          <div class="ring-pick">
-            {have.map((m, key) => {
-              const same = mod(at) === m
-              const k = same ? 1 : ifPlaced(g, l, at, m)
-              return (
-                <button key={m} type="button" class={`btn ${same ? 'main' : ''} ${marked === m ? 'ring-mark' : ''}`} aria-pressed={same} style={{ '--c': rgbCss(MODS[m].color) }} onClick={() => put(m)}>
-                  <svg viewBox="-14 -14 28 28" aria-hidden="true"><Glyph m={m} /></svg>
-                  <span class="grow"><b>{MODS[m].name} <kbd>{key + 1}</kbd></b><small>{MODS[m].text}</small></span>
-                  {!same && <em class={tone(k) || 'note'}>{mult(k)}</em>}
-                </button>
-              )
-            })}
-          </div>
-        )}
+        {!swap && <Kinds have={have} now={mod(at)} marked={marked} put={put} change={(m) => ifPlaced(g, l, at, m)} of={(m) => ({ ...MODS[m], sign: <Glyph m={m} /> })} />}
         {!swap && <p class="ring-say">{MODS[mod(at)].text}</p>}
         {!swap && <p class="note">Move modules for free. The numbers compare each layout at its best drive setting.{have.length < MOD_IDS.length && !g.free ? ' Look to the stars for more modules.' : ''}</p>}
       </Section>
@@ -130,10 +112,7 @@ function Ring() {
 }
 
 /** How fast it all runs. */
-function Drive() {
-  useLive(4)
-  const g = app.game
-  const l = state()
+function Drive({ g, l }: View<ReactorState>) {
   const r = survey(g, l)
   const drive = driveOf(g, l, r)
   const out = yieldAt(r, drive)
@@ -155,10 +134,7 @@ function Drive() {
   )
 }
 
-function Levels() {
-  useLive(4)
-  const g = app.game
-  const l = state()
+function Levels({ g, l }: View<ReactorState>) {
   const n = slots(g)
   return (
     <Section title="Strengthen" aside={`${num(l.flux)} flux, ${num(reactorEngine.material!.rate(g, l) * g.pace())}/s`}>
@@ -186,7 +162,6 @@ function Levels() {
   )
 }
 
-const tone = (k: number) => (k > 1.004 ? 'good' : k < 0.996 ? 'bad' : '')
 /** One level is a few percent, so show enough digits to compare. */
 const mult3 = (k: number) => '×' + k.toFixed(3)
 

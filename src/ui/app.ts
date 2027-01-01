@@ -1,6 +1,7 @@
 import type { ComponentType } from 'preact'
-import { useEffect, useReducer, useRef } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useReducer, useRef } from 'preact/hooks'
 import { loud } from '../audio/mute'
+import { num } from '../core/format'
 import type { Game } from '../core/game'
 import type { Host } from '../scenes/host'
 import type { Sound } from '../audio/sound'
@@ -57,12 +58,14 @@ export function changed() {
   app.game.touch()
   redraw()
 }
+/** A number, written the way the player likes. */
+export const amount = (n: number) => num(n, app.game.s.settings.sci)
 /** A handler that does this to the game. */
 export const act = (f: () => unknown) => () => {
   f()
   changed()
 }
-/** Re-render on every change, and `hz` times a second for running numbers. */
+/** Re-render on every change, and `hz` times a second for running numbers. Whatever is inside is drawn with it. */
 export function useLive(hz = 5) {
   const [, force] = useReducer((n: number) => n + 1, 0)
   useEffect(() => {
@@ -80,7 +83,8 @@ export function useLive(hz = 5) {
 export function usePageKeys(f: (e: KeyboardEvent) => boolean) {
   const latest = useRef(f)
   latest.current = f
-  useEffect(() => {
+  // They come and go together with the page.
+  useLayoutEffect(() => {
     const keys = (e: KeyboardEvent) => latest.current(e)
     app.pageKeys = keys
     return () => void (app.pageKeys === keys && (app.pageKeys = null))
