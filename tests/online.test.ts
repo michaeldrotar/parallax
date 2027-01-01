@@ -6,7 +6,7 @@ import { hear, others, pack, waiting } from '../src/moved'
 import type { PhaseId } from '../src/core/types'
 import { app } from '../src/ui/app'
 import { moveIn, watchOlder } from '../src/ui/older'
-import { online, startOnline, type Shared } from '../src/ui/online'
+import { notice, online, startOnline, type Shared } from '../src/ui/online'
 import { whole } from '../src/ui/out'
 
 vi.mock('../src/ui/skyview', () => ({ resetSky() {}, skyMap() {}, skyKey() {} }))
@@ -32,7 +32,7 @@ async function begin(game: Game) {
   vi.stubGlobal('setInterval', () => 0)
   const page = new EventTarget()
   for (const name of ['addEventListener', 'removeEventListener', 'dispatchEvent'] as const) vi.stubGlobal(name, page[name].bind(page))
-  vi.stubGlobal('document', new EventTarget())
+  vi.stubGlobal('document', Object.assign(new EventTarget(), { cookie: '' }))
   app.game = game
   ;(app as any).save = () => store(app.game.own)
   app.host = { leave() {}, go() {} } as any
@@ -191,6 +191,38 @@ it('counts a script as there only when everything it imports is', async () => {
   vi.stubGlobal('fetch', async (url: string) => new Response(files[url], { status: url === down ? 503 : 200 }))
   await whole('https://s.test/a/one.js')
   for (down of Object.keys(files)) await expect(whole('https://s.test/a/one.js')).rejects.toThrow(down)
+})
+
+it('says so for as long as progress doesn’t reach the account, and only to someone who has one', async () => {
+  vi.useFakeTimers()
+  await begin(new Game(at(5)))
+  const says = () => notice()?.text
+  const SAFE = 'Your game isn’t reaching your account. It’s safe on this device and goes there by itself.'
+  expect(says()).toBeUndefined()
+  tell({ signedIn: true, status: 'offline' })
+  expect(notice()).toEqual({ text: SAFE, calm: true })
+  // It stays while the game tries again.
+  tell({ signedIn: true, status: 'saving' })
+  expect(says()).toBe(SAFE)
+  tell({ signedIn: true, status: 'saved' })
+  expect(says()).toBeUndefined()
+  // No answer at all is no better.
+  tell({ signedIn: true, status: 'saving' })
+  expect(says()).toBeUndefined()
+  vi.advanceTimersByTime(16_000)
+  expect(says()).toBe(SAFE)
+  tell({ signedIn: true, status: 'large' })
+  expect(says()).toMatch(/too large.*safe on this device/)
+  // Nothing is safe here if the browser won't save.
+  app.warn = 'Can’t save here.'
+  expect(says()).toBeUndefined()
+  app.warn = ''
+  tell({ signedIn: false, status: null })
+  expect(says()).toBeUndefined()
+  // The opening stays quiet.
+  app.game = new Game(fresh())
+  tell({ signedIn: true, status: 'offline' })
+  expect(says()).toBeUndefined()
 })
 
 /** The old address answers that it has this save. */

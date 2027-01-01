@@ -72,6 +72,9 @@ h2, h3, p { margin: 0; }
 .gateline { width: 132px; height: 3px; border-radius: 2px; margin-top: 7px; background: rgba(150, 170, 235, 0.16); overflow: hidden; }
 .gateline i { display: block; height: 100%; background: var(--tint); }
 .buffs { display: flex; flex-direction: column; font-size: 13px; color: var(--gold); margin-top: 4px; }
+.notice { max-width: min(27ch, 52vw); line-height: 1.35; text-wrap: pretty; text-shadow: 0 0 10px #04060f, 0 0 3px #04060f; }
+.notice:not(.bad) { color: var(--dim); }
+@media (max-height: 500px) and (orientation: landscape) { .notice { max-width: 15ch; } }
 .corner { position: fixed; right: max(12px, env(safe-area-inset-right)); top: calc(10px + env(safe-area-inset-top)); display: flex; gap: 2px; animation: rise 2.5s ease; }
 @media (min-width: 900px), (max-height: 500px) and (orientation: landscape) { .shell:has(.panel) .corner { right: 404px; } }
 .corner > .sign, .sky-zoom > .sign { align-self: center; margin-right: 4px; }

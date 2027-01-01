@@ -122,7 +122,7 @@ Players who sign in, in Settings or on the homepage, also keep the save in their
 - **A first life that is still in The Dark is not a game yet**, so it never takes the place of one.
 - **A save that replaces another**, such as from a code, an old address or after damage, calls `apart`, so that the player is asked before it replaces the one in the account.
 
-A game that starts without a connection keeps trying to reach the account, and goes on from there once it can. Whatever else needs a connection goes through [`src/ui/out.ts`](src/ui/out.ts), so that the game says so instead of leaving for a page that isn't there.
+A game that starts without a connection keeps trying to reach the account, and goes on from there once it can. Until then, a line under the energy tells players who have an account that their game is safe on this device. Whatever else needs a connection goes through [`src/ui/out.ts`](src/ui/out.ts), so that the game says so instead of leaving for a page that isn't there.
 
 To try it locally, run the studio site and its save store as that link describes, then start the game with `VITE_ACCOUNT` set to the address of the local `account.js`.
 
