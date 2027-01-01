@@ -18,6 +18,7 @@ import { follow } from './ui/counts'
 import { direct, greet, toast } from './ui/director'
 import { Elsewhere } from './ui/elsewhere'
 import { press } from './ui/keys'
+import { moveIn, watchOlder } from './ui/older'
 import { startOnline } from './ui/online'
 import { poll, putDown } from './ui/pad'
 import { letGo, runSaved } from './ui/saved'
@@ -28,7 +29,7 @@ import './ui/glyph.css'
 
 const q = new URLSearchParams(location.search)
 
-// Not in the page itself, because arrive.ts may leave at once, and that isn't a visit.
+// Not in the page itself, because arrive.ts may bring a player's wish not to be counted.
 document.head.append(Object.assign(document.createElement('script'), { src: 'https://www.stayputgames.com/count.js' }))
 
 function start() {
@@ -42,7 +43,11 @@ function start() {
     ui.innerHTML = '<p style="position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:2rem">Parallax Ascension couldn’t start. Check that WebGL 2 is enabled or try another browser.</p>'
     return
   }
-  const saved = load()
+  let saved = load()
+  if (!app.dev) {
+    moveIn()
+    saved = load()
+  }
   const leap = app.dev && q.has('phase')
   const game = leap ? jump(+q.get('phase')! as PhaseId, +(q.get('at') ?? 0.4)) : new Game(saved ?? fresh())
   if (leap) {
@@ -134,7 +139,9 @@ function start() {
   document.addEventListener('visibilitychange', () => document.hidden && save())
   addEventListener('pagehide', save)
   // After those two, so that an account is sent what they have saved.
-  if (!app.dev) void startOnline()
+  if (app.dev) return
+  void startOnline()
+  setInterval(watchOlder, 3000)
 }
 
 /** Previews are only for admins and for local copies. To anyone else `?dev` means nothing: https://github.com/michaeldrotar/stay-put-games#admin-pages */

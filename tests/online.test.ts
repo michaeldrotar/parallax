@@ -1,9 +1,13 @@
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { Game } from '../src/core/game'
 import { jump } from '../src/core/jump'
 import { deeds, fresh, kept, load, loadFree, reach, revive, store, type Save } from '../src/core/save'
+import { hear, others, pack, waiting } from '../src/moved'
+import type { PhaseId } from '../src/core/types'
 import { app } from '../src/ui/app'
-import { startOnline, type Shared } from '../src/ui/online'
+import { moveIn, watchOlder } from '../src/ui/older'
+import { online, startOnline, type Shared } from '../src/ui/online'
+import { whole } from '../src/ui/out'
 
 vi.mock('../src/ui/skyview', () => ({ resetSky() {}, skyMap() {}, skyKey() {} }))
 
@@ -17,18 +21,23 @@ let asked = ''
 const check = vi.fn(async () => void (asked = kept()!))
 const HOUR = 3600e3
 const text = (s: Save) => JSON.stringify(s)
+const shared: Shared = { available: true, ACCOUNT_PAGE: '', openAccount: (game, f) => { shown = game as Shown; tell = f; return { usedBefore: () => false, signIn: async () => {}, check } } }
 
 beforeEach(() => begin(new Game(fresh())))
+afterEach(() => void vi.useRealTimers())
 async function begin(game: Game) {
   box.clear()
   check.mockClear()
   vi.stubGlobal('localStorage', { getItem: (k: string) => box.get(k) ?? null, setItem: (k: string, v: string) => void box.set(k, v), removeItem: (k: string) => void box.delete(k) })
   vi.stubGlobal('setInterval', () => 0)
+  const page = new EventTarget()
+  for (const name of ['addEventListener', 'removeEventListener', 'dispatchEvent'] as const) vi.stubGlobal(name, page[name].bind(page))
+  vi.stubGlobal('document', new EventTarget())
   app.game = game
   ;(app as any).save = () => store(app.game.own)
   app.host = { leave() {}, go() {} } as any
   app.ask = app.away = null
-  await startOnline(async () => ({ available: true, ACCOUNT_PAGE: '', openAccount: (game, f) => { shown = game as Shown; tell = f; return { usedBefore: () => false, signIn: async () => {}, check } } }))
+  await startOnline(async () => shared)
   tell({ signedIn: true, status: 'saved' })
 }
 
@@ -149,4 +158,86 @@ it('counts a new life as further than any one before it', () => {
 
 it('says which game it is', () => {
   expect(shown.describe(text({ ...fresh(), phase: 7, cycle: 2, stars: { 'gate.1': 1, 'Lyr.0': 1, 'Lyr.1': 2 } }))).toBe('Life 2, The Sphere, 2 stars')
+})
+
+it('connects by itself when a game that started offline is back online', async () => {
+  vi.useFakeTimers()
+  let up = false
+  const openAccount = vi.fn(shared.openAccount)
+  const load = vi.fn(async () => {
+    if (!up) throw new Error('Offline')
+    return { ...shared, openAccount }
+  })
+  await startOnline(load)
+  await vi.advanceTimersByTimeAsync(60_000)
+  const tries = load.mock.calls.length
+  expect(tries).toBeGreaterThan(2)
+  expect(openAccount).not.toHaveBeenCalled()
+  up = true
+  dispatchEvent(new Event('online'))
+  await vi.advanceTimersByTimeAsync(0)
+  tell({ signedIn: true, status: 'saved' })
+  expect(online).toEqual({ signedIn: true, status: 'saved' })
+  // Once is enough.
+  dispatchEvent(new Event('online'))
+  await vi.advanceTimersByTimeAsync(3600e3)
+  expect(load).toHaveBeenCalledTimes(tries + 1)
+  expect(openAccount).toHaveBeenCalledOnce()
+})
+
+it('counts a script as there only when everything it imports is', async () => {
+  const files: Record<string, string> = { 'https://s.test/a/one.js': "import { two } from './two.js'", 'https://s.test/a/two.js': "import './one.js'\nimport '../three.js'", 'https://s.test/three.js': '' }
+  let down = ''
+  vi.stubGlobal('fetch', async (url: string) => new Response(files[url], { status: url === down ? 503 : 200 }))
+  await whole('https://s.test/a/one.js')
+  for (down of Object.keys(files)) await expect(whole('https://s.test/a/one.js')).rejects.toThrow(down)
+})
+
+/** The old address answers that it has this save. */
+const arrive = (s: Save) => hear(pack({ length: 1, key: () => 'parallax.save', getItem: () => text(s) } as unknown as Storage), localStorage)
+const at = (phase: PhaseId): Save => ({ ...fresh(Date.now() - HOUR), phase })
+const old = () => at(7)
+
+it('starts with the game from the old address when there is none here', () => {
+  store(fresh())
+  arrive(old())
+  moveIn()
+  expect(load()!.phase).toBe(7)
+  expect(waiting(localStorage)).toBeUndefined()
+})
+
+it('goes on with the game from the old address when it comes late and nothing has begun', async () => {
+  arrive(old())
+  await watchOlder()
+  expect([app.game.s.phase, app.ask, waiting(localStorage)]).toEqual([7, null, undefined])
+})
+
+it('asks which to play when there is a game here too, and keeps the other', async () => {
+  for (const pick of ['here', 'old'] as const) {
+    await begin(new Game(at(5)))
+    store(app.game.own)
+    arrive(old())
+    moveIn()
+    expect(load()!.phase).toBe(5)
+    const settled = watchOlder()
+    const question = (app.ask!.view as () => any)()
+    const cards = question.type({ answer: () => {} }).props.children.filter((c: any) => c.props?.pick)
+    // Both are there to choose from, and closing the question goes on with the one being played.
+    expect(cards.map((c: any) => revive(c.props.text).phase)).toEqual([5, 7])
+    if (pick === 'here') app.ask!.later()
+    else question.props.answer('old')
+    await settled
+    expect(app.game.s.phase).toBe(pick === 'old' ? 7 : 5)
+    expect(others(localStorage).map((t) => revive(t).phase)).toEqual([pick === 'old' ? 5 : 7])
+    expect(waiting(localStorage)).toBeUndefined()
+  }
+})
+
+it('leaves the game from the old address waiting while free play is open', async () => {
+  app.game = new Game(at(5))
+  app.game.roam(fresh())
+  arrive(old())
+  await watchOlder()
+  expect(app.ask).toBeNull()
+  expect(waiting(localStorage)).toBeDefined()
 })

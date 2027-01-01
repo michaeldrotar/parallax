@@ -1,12 +1,17 @@
 /** A choice kept on this device and apart from the save. Call it to read it, or with a new value to change it. */
 function kept(name: string) {
   const key = `parallax.${name}`
-  let on = false
-  try {
-    on = localStorage.getItem(key) === '1'
-  } catch { /* Without storage it is off each time. */ }
-  return (to = on) => {
-    if (to === on) return on
+  // Read when it is first asked for, because the game may yet move in from its old address.
+  let on: boolean | undefined
+  const read = () => {
+    try {
+      return localStorage.getItem(key) === '1'
+    } catch {
+      return false // Without storage it is off each time.
+    }
+  }
+  return (to = (on ??= read())) => {
+    if (to === (on ??= read())) return on
     on = to
     try {
       if (on) localStorage.setItem(key, '1')

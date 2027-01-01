@@ -220,7 +220,7 @@ function Hint() {
   }, [app.place, !!hint])
   const text = app.pad === null ? hint : <Words text={GUIDE[app.place].pad} />
   // Shown on arrival, and again whenever the player seems to be wondering.
-  if (app.host.speed > 1) return null
+  if (app.host.speed > 1 || app.ask) return null
   const lost = app.host.idle > 14 && app.host.idle < 45
   if (lost && hint && !app.sky && !app.view && !app.line && app.game.playRate < 1) return <p class="hint">{text}</p>
   if (app.sky || app.view || need >= 3 || !hint || app.line || seen === app.place) return null

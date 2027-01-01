@@ -9,7 +9,9 @@ import * as I from './icons'
 import { Key } from './key'
 import { toggleMute } from './keys'
 import { Button, Dialog, Slider } from './kit'
-import { Online, online } from './online'
+import { Others } from './older'
+import { hasAccount, Online, online } from './online'
+import { out } from './out'
 
 export function Settings() {
   const s = app.game.own
@@ -17,6 +19,7 @@ export function Settings() {
   const [code, setCode] = useState('')
   const [note, setNote] = useState('')
   const [sure, setSure] = useState(false)
+  const [cut, setCut] = useState(false)
   const change = () => {
     hear()
     app.host.gfx.quality = set.quality
@@ -69,11 +72,13 @@ export function Settings() {
             <Button onClick={async () => { const c = encode(s); try { await navigator.clipboard.writeText(c); setNote('Save code copied.') } catch { setCode(c); setNote('Copy the code below.') } }}>Copy my code</Button>
           </div>
           <textarea rows={2} aria-label="Save code" placeholder="Paste a save code here" value={code} onInput={(e) => setCode((e.target as HTMLTextAreaElement).value)} />
+          {app.keyless && <p class="note" role="status">The keyboard for controllers can’t be reached. Try again once you’re back online, or paste the code with another keyboard.</p>}
           {code && <Button onClick={load}>Replace my save with this code</Button>}
           {note && <p class="note" role="status">{note}</p>}
+          <Others />
           {!sure ? <Button kind="quiet" onClick={() => setSure(true)}>Start over</Button> : (
             <div class="card">
-              <p>{online.signedIn ? 'You’ll erase every life and echo, on all your devices. A copy stays on your account page.' : 'You’ll erase every life and echo saved here. You can’t undo this.'}</p>
+              <p>{hasAccount() ? 'You’ll erase every life and echo, on all your devices. Your account page keeps a copy of what it last received.' : 'You’ll erase every life and echo saved here. You can’t undo this.'}</p>
               <div class="wrap">
                 <Button kind="warn" onClick={() => { app.sealed = true; clear(); location.href = location.pathname + (app.dev ? '?dev' : '') }}>Erase and start over</Button>
                 <Button onClick={() => setSure(false)}>Keep my save</Button>
@@ -81,7 +86,8 @@ export function Settings() {
             </div>
           )}
         </div>
-        <p class="note"><a href="/">About Parallax Ascension</a> · <a href="/#credits">Credits</a></p>
+        <p class="note"><a href="/" onClick={out(() => setCut(true))}>About Parallax Ascension</a> · <a href="/#credits" onClick={out(() => setCut(true))}>Credits</a></p>
+        {cut && <p class="note" role="status">That page can’t be reached. Try again once you’re back online.</p>}
     </Dialog>
   )
 }

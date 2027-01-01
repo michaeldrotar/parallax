@@ -41,6 +41,8 @@ export const app = {
   keyed: false,
   /** The name of the controller, while that is what the player uses. */
   pad: null as null | string,
+  /** The keyboard for typing with a controller could not be loaded. */
+  keyless: false,
   /** The save is being replaced: leave it alone. */
   sealed: false,
   /** Save now, if the game may. */
