@@ -1,5 +1,8 @@
 import type { PhaseId } from '../core/types'
 
+/** Where the picture of a place is. The copy for playing offline has each of them, but no clips. */
+export const pictureOf = ({ art }: { art: string }) => `media/${art}.jpg`
+
 /** What each phase was, for someone thinking of going back. `art` names its picture and clip. */
 export const PLACES: Record<PhaseId, { art: string; text: string }> = {
   1: { art: 'dark', text: 'A ball drifts out of nowhere. Move so that it finds you.' },

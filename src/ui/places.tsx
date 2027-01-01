@@ -1,5 +1,5 @@
 import { useRef } from 'preact/hooks'
-import { PLACES } from '../data/places'
+import { pictureOf, PLACES } from '../data/places'
 import type { PhaseId } from '../core/types'
 import { rgbCss } from '../gfx/gfx'
 import { PHASES } from '../scenes/scene'
@@ -9,7 +9,7 @@ import { goHome, playFree } from './director'
 import * as I from './icons'
 import { Button } from './kit'
 
-const media = (name: string) => `${import.meta.env.BASE_URL}media/${name}`
+const { BASE_URL } = import.meta.env
 
 /** The phases that can be played freely, each with a look at what it was. */
 export function Places() {
@@ -28,11 +28,17 @@ function Place({ p, on }: { p: PhaseId; on: boolean }) {
   const left = missing(app.game, p).length
   const clip = useRef<HTMLVideoElement>(null)
   // The picture comes to life under the mouse or the keys.
-  const play = () => void (app.game.own.settings.calm || clip.current?.play().catch(() => {}))
+  const play = () => {
+    const at = clip.current
+    if (!at || app.game.own.settings.calm) return
+    // It may have been out of reach the last time.
+    if (at.error) at.load()
+    at.play().catch(() => {})
+  }
   const stop = () => clip.current?.pause()
   return (
     <button type="button" class="place" aria-pressed={on} style={{ '--c': rgbCss(PHASES[p].tint) }} onClick={() => playFree(p)} onPointerEnter={play} onPointerLeave={stop} onFocus={play} onBlur={stop}>
-      <video ref={clip} src={media(`${art}.mp4`)} poster={media(`${art}.jpg`)} preload="none" muted loop playsinline aria-hidden="true" tabindex={-1} />
+      <video ref={clip} src={`${BASE_URL}media/${art}.mp4`} poster={BASE_URL + pictureOf(PLACES[p])} preload="none" muted loop playsinline aria-hidden="true" tabindex={-1} />
       <span>
         <b>{PHASES[p].name}</b>
         {text}
