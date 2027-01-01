@@ -11,6 +11,8 @@ npm run dev    # http://localhost:5291, and /play for the game
 
 `npm run build` writes the front page and the game to `dist`. `npm start` previews that build at the local address above. [stay-put-games](https://github.com/michaeldrotar/stay-put-games#publishing) publishes `main` to [parallaxascension.stayputgames.com](https://parallaxascension.stayputgames.com) every night.
 
+Once `/play` has been open in a browser, it also opens and plays there without internet, from the [copy that Stubworks keeps](https://github.com/michaeldrotar/stubworks#play-without-internet). It holds the whole game except the clips in free play. Pictures whose names are put together in code are listed in [`vite.config.ts`](vite.config.ts).
+
 ## Preview any moment
 
 Add `?dev` to the game's address for a bar that jumps between phases, or go straight to one: [`/play?dev&phase=7&at=0.6`](http://localhost:5291/play?dev&phase=7&at=0.6) is the seventh phase, 60% of the way through. Previews keep their own save, and a refresh carries on from there. On the website this works only while an admin is signed in, and does nothing for anyone else. They can open it from [`/admin`](https://github.com/michaeldrotar/stay-put-games#admin-pages).

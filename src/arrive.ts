@@ -11,7 +11,7 @@ const { hash, hostname, pathname, search } = location
 let rest = hash
 try {
   rest = receive(hash, document.referrer, localStorage, (q) => confirm(q))
-  if (hostname === 'parallaxascension.stayputgames.com' && /^\/play\b/.test(pathname) && navigator.onLine && wanted(localStorage)) {
+  if (hostname === 'parallaxascension.stayputgames.com' && /^\/play\b/.test(pathname) && wanted(localStorage)) {
     const answer = askThere()
     // Whoever has a save here can start with that.
     if (localStorage.getItem('parallax.save') === null) await answer
