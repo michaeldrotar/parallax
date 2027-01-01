@@ -1,5 +1,6 @@
 import { parse, type Effect } from '../../core/effects'
-import { CON, type Game } from '../../core/game'
+import type { Game } from '../../core/game'
+import { CON } from '../../core/stars'
 import type { Engine } from '../../core/types'
 import type { StatName } from '../../data/stats'
 
@@ -85,10 +86,7 @@ function eaten(g: Game): Eaten {
     }
   }
   for (const id of s.swallowed)
-    CON[id].fx.forEach((fx, i) => {
-      const rank = s.stars[`${id}.${i}`]
-      if (rank) take(parse(fx).options[0], rank)
-    })
+    for (const star of CON[id].stars) if (s.stars[star.id]) take(star.effects, s.stars[star.id])
   memo = { stars: s.stars, n: s.swallowed.length, v }
   return v
 }

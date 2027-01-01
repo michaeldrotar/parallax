@@ -7,7 +7,8 @@
  */
 import { describe } from '../src/core/effects'
 import { worth } from '../src/core/bots'
-import { SKY, type Game, PRICES } from '../src/core/game'
+import { type Game, PRICES } from '../src/core/game'
+import { CON } from '../src/core/stars'
 import { jump } from '../src/core/jump'
 import type { PhaseId } from '../src/core/types'
 
@@ -52,7 +53,7 @@ for (const [m, f] of moments.entries()) {
   for (const { id, options, strength } of g.powers())
     options.forEach((o, k) => {
       const key = `${id}/${k}`
-      const name = id.startsWith('set.') ? `Phase ${id.slice(4)}` : SKY[id].name
+      const name = id.startsWith('set.') ? `Phase ${id.slice(4)}` : CON[id].name
       if (!table.has(key)) table.set(key, [`${k ? '' : name}`.padEnd(18), ...moments.map(() => '      ·')])
       const c = cost.get(key)!
       const row = table.get(key)!

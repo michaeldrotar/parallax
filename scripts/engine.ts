@@ -3,10 +3,10 @@
  *   npm run engine -- 5
  * Columns: day, engine output with the upkeep bot, output if nobody touches it, material held and per second.
  */
-import { CONSTELLATIONS } from '../src/data/constellations'
 import { Game, PRICES } from '../src/core/game'
 import { fresh } from '../src/core/save'
 import { schedule } from '../src/core/schedule'
+import { CONS } from '../src/core/stars'
 import type { PhaseId } from '../src/core/types'
 
 const p = +(process.argv[2] ?? 5) as PhaseId
@@ -21,7 +21,7 @@ export function live(mode: 'bot' | 'idle' | 'lazy', steps = 3000) {
   let clock = 0
   g.now = () => clock * 1000
   const due = schedule(p)
-  const food = p === 10 ? CONSTELLATIONS.filter((c) => !c.dream && c.phase < 10).map((c) => c.id) : []
+  const food = p === 10 ? CONS.filter((c) => !c.dream && c.phase < 10).map((c) => c.id) : []
   const { e, l } = g.engine()!
   const out: number[][] = []
   let i = 0

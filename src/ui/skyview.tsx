@@ -1,11 +1,12 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useRef } from 'preact/hooks'
-import { CONSTELLATIONS, DARK_STARS } from '../data/constellations'
+import { DARK_STARS } from '../data/constellations'
 import { EMBLEMS } from '../data/emblems'
 import { TWINS } from '../data/twins'
-import { describe, parse, type Effect } from '../core/effects'
+import { describe, type Effect } from '../core/effects'
 import { mult, num, time } from '../core/format'
-import { CON, isSet, SKY, type Power } from '../core/game'
+import { isSet, type Power } from '../core/game'
+import { CON, CONS, STAR } from '../core/stars'
 import type { PhaseId } from '../core/types'
 import { rgbCss } from '../gfx/gfx'
 import { PHASES } from '../scenes/scene'
@@ -56,9 +57,11 @@ const dark = (id: string) => DARK_STARS.find((d) => d.id === id)!
 
 /** In free play: where a constellation belongs, among those of the phase or with the ones behind it. */
 const behind = (con: string) => CON[con].phase < app.game.s.phase
-const starsOf = (con: string) => CON[con].fx.map((_, i): Pick => ({ kind: 'star', con, i }))
+const starsOf = (con: string) => CON[con].stars.map(({ id }) => ({ kind: 'star' as const, id }))
+/** The constellation that something is, or is part of. */
+const conOf = (p: Pick | null) => (p?.kind === 'con' ? p.id : p?.kind === 'star' || p?.kind === 'twin' ? STAR[p.id].con.id : null)
 /** What free play's switch for everything in a tab controls. */
-const everyCon = (tab: Tab) => CONSTELLATIONS.filter((c) => app.game.starState(c.id, 0) && behind(c.id) === (tab === 'archive')).map((c) => c.id)
+const everyCon = (tab: Tab) => CONS.filter((c) => app.game.starState(c.stars[0].id) && behind(c.id) === (tab === 'archive')).map((c) => c.id)
 
 /** The tabs there are. A new player has only stars, and no need for tabs. */
 function tabs() {
@@ -95,23 +98,23 @@ function listed(tab: Tab): { title: string; picks: Pick[] }[] {
     }
     return out.filter((x) => x.picks.length)
   }
-  const newest = [...CONSTELLATIONS].sort((a, b) => b.phase - a.phase).map((c) => c.id)
+  const newest = [...CONS].sort((a, b) => b.phase - a.phase).map((c) => c.id)
   if (g.free) {
     const cons = tab === 'stars' ? everyCon(tab) : newest.filter((id) => everyCon(tab).includes(id))
     return [{ title: '', picks: [{ kind: 'all' }] }, ...byPhase(cons, (id) => [{ kind: 'con', id }, ...(ui.open === id ? starsOf(id) : [])]).map((x) => (tab === 'stars' ? { ...x, title: '' } : x))]
   }
-  const stars = g.goals().flatMap((x) => (x.kind === 'star' ? [x] : [])).sort((a, b) => a.cost - b.cost)
+  const stars = g.goals().filter((x) => x.kind === 'star').sort((a, b) => a.cost - b.cost)
   const food = s.phase === 10 ? g.edible() : []
   if (tab === 'archive') {
-    const open = new Set(stars.map((x) => `${x.con}.${x.i}`))
-    const done = (con: string) => starsOf(con).filter((p) => p.kind === 'star' && g.rank(`${con}.${p.i}`) && !open.has(`${con}.${p.i}`))
+    const open = new Set(stars.map((x) => x.id))
+    const done = (con: string) => starsOf(con).filter(({ id }) => g.rank(id) && !open.has(id))
     return [
       ...byPhase(newest, (id) => (g.complete(id) ? (food.includes(id) ? [] : [{ kind: 'con', id }, ...(ui.open === id ? done(id) : [])]) : done(id))),
       ...(s.dark.length ? [{ title: 'Dark stars', picks: s.dark.map((id): Pick => ({ kind: 'dark', id })) }] : []),
     ]
   }
   const list: { title: string; picks: Pick[] }[] = [
-    { title: '', picks: stars.map(({ con, i }): Pick => ({ kind: 'star', con, i })) },
+    { title: '', picks: stars.map(({ id }): Pick => ({ kind: 'star', id })) },
     { title: 'Dark stars', picks: s.cycle > 1 ? DARK_STARS.filter((d) => g.darkOpen(d.id)).map((d): Pick => ({ kind: 'dark', id: d.id })) : [] },
     { title: 'Give to the dark', picks: food.map((id): Pick => ({ kind: 'con', id })) },
     { title: 'Next phase', picks: g.gate() && s.phase > 1 ? [{ kind: 'gate' }] : [] },
@@ -125,7 +128,7 @@ function home(p: Pick): Tab {
   if (p.kind === 'power') return isSet(p.id) ? 'sets' : 'powers'
   if (p.kind === 'all') return ui.tab
   if (p.kind === 'gate') return 'stars'
-  if (app.game.free && p.kind !== 'dark') return behind(p.kind === 'con' ? p.id : p.con) ? 'archive' : 'stars'
+  if (app.game.free && p.kind !== 'dark') return behind(conOf(p)!) ? 'archive' : 'stars'
   return listed('stars').some((x) => x.picks.some((q) => same(q, p))) ? 'stars' : 'archive'
 }
 
@@ -136,7 +139,7 @@ function close() {
 /** Tie the waiting constellation to this one. Returns false if none is waiting. */
 function knot(p: Pick): boolean {
   if (!ui.tie || (p.kind !== 'star' && p.kind !== 'con')) return false
-  const to = p.kind === 'star' ? p.con : p.id
+  const to = conOf(p)!
   const why = app.game.filamentBlock(ui.tie, to)
   if (why) toast('Can’t tie these together', why)
   else app.game.tie(ui.tie, to)
@@ -153,7 +156,7 @@ function choose(p: Pick | null, onMap = false) {
   if (was && !same(p, m.picked)) g.see([was])
   if (p) {
     ui.tab = home(p)
-    if ((p.kind === 'star' || p.kind === 'twin') && !rows().some((x) => same(x, starFor(p)))) ui.open = p.con
+    if ((p.kind === 'star' || p.kind === 'twin') && !rows().some((x) => same(x, starFor(p)))) ui.open = conOf(p)
   }
   ui.last[ui.tab] = p
   ui.onMap = onMap
@@ -191,11 +194,11 @@ export function openPowers() {
 }
 
 /** Buy a star. From the list, the selection keeps its place there, so that whatever comes to the top can be bought next. */
-function light(con: string, i: number) {
-  const p: Pick = { kind: 'star', con, i }
+function light(id: string) {
+  const p: Pick = { kind: 'star', id }
   const all = () => rows('stars').filter((x) => x.kind === 'star')
   const at = all().findIndex((x) => same(x, p))
-  if (!app.game.buy(`${con}.${i}`)) return
+  if (!app.game.buy(id)) return
   if (ui.onMap || at < 0) return choose(p, ui.onMap)
   const now = all()
   choose(now[Math.min(at, now.length - 1)] ?? first())
@@ -223,15 +226,15 @@ function act(p: Pick | null): Act | null {
   const g = app.game
   const s = g.s
   if (g.free && p && (p.kind === 'star' || p.kind === 'con' || p.kind === 'all')) {
-    const ids = p.kind === 'all' ? everyCon(ui.tab) : [p.kind === 'star' ? `${p.con}.${p.i}` : p.id]
+    const ids = p.kind === 'all' ? everyCon(ui.tab) : [p.id]
     return { name: `Turn ${p.kind === 'all' ? 'all ' : ''}${lit(ids) < ids.length ? 'on' : 'off'}`, can: true, go: () => flip(ids) }
   }
   const cost = (c: number) => ({ price: num(c, s.settings.sci), can: s.energy >= c, wait: s.energy < c && g.rate() > 0 ? soon(g.wait(c)) : undefined })
   switch (p?.kind) {
     case 'star': {
-      const id = `${p.con}.${p.i}`
-      if (g.maxed(id) || g.asleep(p.con) || s.swallowed.includes(p.con) || !g.starState(p.con, p.i)) return null
-      return { name: g.rank(id) ? 'Brighten' : 'Light', ...cost(g.cost(id)), go: () => light(p.con, p.i) }
+      const con = conOf(p)!
+      if (g.maxed(p.id) || g.asleep(con) || s.swallowed.includes(con) || !g.starState(p.id)) return null
+      return { name: g.rank(p.id) ? 'Brighten' : 'Light', ...cost(g.cost(p.id)), go: () => light(p.id) }
     }
     case 'gate': {
       const gate = g.gate()
@@ -274,13 +277,16 @@ function unfold(id: string, on = ui.open !== id) {
   ui.open = on ? id : null
   redraw()
 }
+/** A star is listed under its constellation. */
+const within = (p: Pick) => (p.kind === 'star' || p.kind === 'twin') && ui.open === conOf(p) && rows().some((x) => x.kind === 'con' && x.id === ui.open)
 /** Left and right: open and close a constellation, or else go to the next tab. */
 function sideways(by: number) {
   const p = skyMap().picked
   if (p?.kind === 'con' && !(app.game.s.phase === 10 && act(p)?.price) && (ui.open === p.id) === by < 0) return unfold(p.id, by > 0)
-  if (p?.kind === 'star' && by < 0 && ui.open === p.con && rows().some((x) => x.kind === 'con' && x.id === p.con)) {
-    unfold(p.con, false)
-    return choose({ kind: 'con', id: p.con })
+  if (p?.kind === 'star' && by < 0 && within(p)) {
+    const id = conOf(p)!
+    unfold(id, false)
+    return choose({ kind: 'con', id })
   }
   const all = tabs()
   const to = all[all.findIndex((x) => x.id === ui.tab) + by]
@@ -368,7 +374,7 @@ export function SkyView() {
         <Button kind="quiet" onClick={() => m.frame()} label="Show everything within reach" title="Show everything within reach (0)"><I.Fit /></Button>
       </div>
       {list ? <Menu pick={pick} /> : <p class="hint sky-hint"><Key pad="confirm" /> Touch the light.</p>}
-      {ui.tie && <p class="hint sky-hint"><Key pad="confirm" /> Tie a finished constellation to {SKY[ui.tie].name}. <Button kind="quiet" onClick={() => { ui.tie = null; redraw() }}>Cancel <Key pad="back" /></Button></p>}
+      {ui.tie && <p class="hint sky-hint"><Key pad="confirm" /> Tie a finished constellation to {CON[ui.tie].name}. <Button kind="quiet" onClick={() => { ui.tie = null; redraw() }}>Cancel <Key pad="back" /></Button></p>}
       {m.hover && <Tip {...m.hover} />}
     </div>
   )
@@ -442,16 +448,15 @@ function Row({ p, on }: { p: Pick; on: boolean }) {
   let end: ComponentChildren = !g.free && a?.price && <>{a.price}{a.wait && <small>{a.wait}</small>}</>
   switch (p.kind) {
     case 'star': {
-      const id = `${p.con}.${p.i}`
-      const rank = g.rank(id)
-      name = <>{SKY[p.con].stars[p.i].name}{!g.free && <Pips rank={rank} of={parse(CON[p.con].fx[p.i]).ranks} />}</>
-      text = s.swallowed.includes(p.con) ? 'Given to the dark. Its weight stays with you.' : g.asleep(p.con) ? `Kept from your last life. It wakes in ${PHASES[CON[p.con].phase as PhaseId].name}.` : effects(id, g.free ? parse(CON[p.con].fx[p.i]).ranks : a ? 1 : rank)
-      if (s.reflected.includes(id)) text = <>{text} · reflected</>
+      const { name: called, con, ranks } = STAR[p.id]
+      const rank = g.rank(p.id)
+      name = <>{called}{!g.free && <Pips rank={rank} of={ranks} />}</>
+      text = s.swallowed.includes(con.id) ? 'Given to the dark. Its weight stays with you.' : g.asleep(con.id) ? `Kept from your last life. It wakes in ${PHASES[con.phase as PhaseId].name}.` : effects(p.id, g.free ? ranks : a ? 1 : rank)
+      if (s.reflected.includes(p.id)) text = <>{text} · reflected</>
       break
     }
     case 'twin':
-      name = TWINS[`${p.con}.${p.i}`].name
-      text = TWINS[`${p.con}.${p.i}`].text
+      ;({ name, text } = TWINS[p.id])
       break
     case 'all':
       name = ui.tab === 'archive' ? 'All earlier stars' : 'All stars'
@@ -463,11 +468,10 @@ function Row({ p, on }: { p: Pick; on: boolean }) {
       break
     }
     case 'dark':
-      name = dark(p.id).name
-      text = dark(p.id).text
+      ;({ name, text } = dark(p.id))
       break
     case 'con':
-      name = SKY[p.id].name
+      name = CON[p.id].name
       if (g.free) text = s.swallowed.includes(p.id) ? 'Given to the dark' : ''
       else text = a ? <>Mass {mult(g.swallowGain(p.id))}. Its weight stays.</> : on && <i class="story">{CON[p.id].title}</i>
       if (!a || g.free) end = <Fold on={ui.open === p.id} />
@@ -478,11 +482,11 @@ function Row({ p, on }: { p: Pick; on: boolean }) {
     if (p.kind === 'con' && (!a || g.free)) unfold(p.id)
     else if (g.free) press()
   }
-  const look = `menu-row ${p.kind} ${on ? 'on' : ''} ${(p.kind === 'star' || p.kind === 'twin') && ui.open === p.con && rows().some((x) => x.kind === 'con' && x.id === p.con) ? 'kid' : ''}`
+  const look = `menu-row ${p.kind} ${on ? 'on' : ''} ${within(p) ? 'kid' : ''}`
   const body = <><span><b>{name}</b>{text && <small>{text}</small>}</span>{end && <em>{end}</em>}</>
   if (!g.free || p.kind === 'twin') return <button ref={ref} class={`${look} ${a?.can ? 'can' : ''}`} aria-pressed={on} onClick={click}>{body}</button>
-  const ids = p.kind === 'all' ? everyCon(ui.tab) : [p.kind === 'star' ? `${p.con}.${p.i}` : (p as { id: string }).id]
-  const n = p.kind === 'con' && !lit(ids) ? CON[p.id].fx.filter((_, i) => g.isOn(`${p.id}.${i}`)).length && !s.swallowed.includes(p.id) : lit(ids)
+  const ids = p.kind === 'all' ? everyCon(ui.tab) : [(p as { id: string }).id]
+  const n = p.kind === 'con' && !lit(ids) ? CON[p.id].stars.some((x) => g.isOn(x.id)) && !s.swallowed.includes(p.id) : lit(ids)
   return (
     <div class={`${look} ${n ? 'can' : ''}`}>
       <button ref={ref} class="menu-main" aria-pressed={on} onClick={click}>{body}</button>
@@ -507,7 +511,7 @@ function Powers({ x, pick }: { x: Power; pick: Pick | null }) {
   const fresh = app.game.unseen().some((y) => y.id === x.id)
   return (
     <section class="powers">
-      <h3>{isSet(x.id) ? PHASES[+x.id.slice(4) as PhaseId].name : SKY[x.id].name}{fresh && <em class="new">New</em>}</h3>
+      <h3>{isSet(x.id) ? PHASES[+x.id.slice(4) as PhaseId].name : CON[x.id].name}{fresh && <em class="new">New</em>}</h3>
       {x.options.map((_, k) => <Option key={k} x={x} k={k} on={same(pick, { kind: 'power', id: x.id, k })} />)}
     </section>
   )
@@ -536,8 +540,8 @@ function Tip({ pick, sx, sy }: { pick: Pick; sx: number; sy: number }) {
     pick.kind === 'gate' ? [g.gate()?.name, g.gate()?.gives]
     : pick.kind === 'dark' ? [dark(pick.id).name, dark(pick.id).text]
     : pick.kind === 'power' ? [PHASES[+pick.id.slice(4) as PhaseId].name, power(pick)?.options[pick.k].map((e) => describe(e)).join(', ')]
-    : pick.kind === 'star' ? [SKY[pick.con].stars[pick.i].name, effects(`${pick.con}.${pick.i}`)]
-    : pick.kind === 'twin' ? [TWINS[`${pick.con}.${pick.i}`].name]
+    : pick.kind === 'star' ? [STAR[pick.id].name, effects(pick.id)]
+    : pick.kind === 'twin' ? [TWINS[pick.id].name]
     : []
   const left = sx / z + 250 > innerWidth / z
   return (
@@ -548,10 +552,7 @@ function Tip({ pick, sx, sy }: { pick: Pick; sx: number; sy: number }) {
   )
 }
 
-const effects = (id: string, rank = 1) => {
-  const [con, i] = id.split('.')
-  return parse(CON[con].fx[+i]).options[0].map((e) => describe(e, rank)).join(', ')
-}
+const effects = (id: string, rank = 1) => STAR[id].effects.map((e) => describe(e, rank)).join(', ')
 
 /** Income grows by far more than this estimate knows, so a long one says nothing useful. */
 const soon = (s: number) => (s < 20 * 86400 ? `in ${time(Math.max(1, s))}` : 'still far off')
@@ -561,10 +562,10 @@ function extras(p: Pick): ComponentChildren[] {
   const g = app.game
   const s = g.s
   const out: ComponentChildren[] = []
-  if (p.kind !== 'star' && p.kind !== 'con') return out
-  const con = p.kind === 'star' ? p.con : p.id
+  const con = conOf(p)
+  if (!con || p.kind === 'twin') return out
   if (s.swallowed.includes(con)) return out
-  const id = p.kind === 'star' ? `${con}.${p.i}` : ''
+  const id = p.kind === 'star' ? p.id : ''
   if (id && s.dark.includes('far') && g.rank(id) > 0 && !s.reflected.includes(id) && g.reflectable(id))
     out.push(<Button key="reflect" disabled={s.shadow < g.reflectCost()} onClick={() => { g.reflect(id); redraw() }}>Reflect · {num(g.reflectCost())} shadow</Button>)
   if (!g.finished.includes(con)) return out

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { CONSTELLATIONS } from '../src/data/constellations'
 import { Game } from '../src/core/game'
 import { fresh } from '../src/core/save'
 import { schedule } from '../src/core/schedule'
+import { CONS } from '../src/core/stars'
 import { best, buy, env, flare, holeEngine as e, partCost, preview, spinRate, worth, type HoleState } from '../src/phases/hole/engine'
 import { Field, flight, GONE, OUTER } from '../src/phases/hole/field'
 
@@ -86,7 +86,7 @@ describe('giving the sky away', () => {
     let spin = spinRate(g, l)
     while (g.edible().length) {
       g.s.energy = 1e299
-      const own = CONSTELLATIONS.filter((c) => c.phase === 10).map((c) => c.id)
+      const own = CONS.filter((c) => c.phase === 10).map((c) => c.id)
       const next = g.edible().find((id) => !own.includes(id)) ?? g.edible()[0]
       expect(g.swallow(next)).toBe(true)
       expect(spinRate(g, l)).toBeGreaterThan(spin)

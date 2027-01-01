@@ -15,9 +15,8 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { CONSTELLATIONS, type ConDef } from '../src/data/constellations'
+import { CONS, STARS, type Star } from '../src/core/stars'
 import { dreamBot, handBot, powerBot } from '../src/core/bots'
-import { parse } from '../src/core/effects'
 import { Game, PRICES, type Prices } from '../src/core/game'
 import { schedule, type Due } from '../src/core/schedule'
 import { fresh } from '../src/core/save'
@@ -48,7 +47,7 @@ const nice = (n: number) => {
 }
 
 /** When a star that only a later life can see is due: a phase, and how far through it. */
-const turnOf = (c: ConDef, i: number) => c.phase + ((i + 0.5) / c.fx.length) * (9.9 - c.phase)
+const turnOf = ({ con, i }: Star) => con.phase + ((i + 0.5) / con.stars.length) * (9.9 - con.phase)
 
 PRICES.length = 0
 function live(index: number): Prices {
@@ -85,13 +84,11 @@ function live(index: number): Prices {
   }
   // Stars only a later life can see are threaded through the phases it has left.
   const dream: Record<number, Due[]> = {}
-  for (const c of CONSTELLATIONS) {
-    if (!c.dream || !life.dark.includes(c.dream)) continue
-    c.fx.forEach((fx, i) => {
-      const x = turnOf(c, i)
-      const p = Math.floor(x)
-      for (let r = 0; r < parse(fx).ranks; r++) (dream[p] ??= []).push({ id: `${c.id}.${i}`, f: Math.min(0.98, x - p) })
-    })
+  for (const star of STARS) {
+    if (!star.con.dream || !life.dark.includes(star.con.dream)) continue
+    const x = turnOf(star)
+    const p = Math.floor(x)
+    for (let r = 0; r < star.ranks; r++) (dream[p] ??= []).push({ id: star.id, f: Math.min(0.98, x - p) })
   }
   const plan = (p: number): Due[] => [...schedule(p), ...(dream[p] ?? [])].sort((a, b) => a.f - b.f)
   const log = (p: number, extra: string) => report.push(`  ${String(p).padStart(2)} ends day ${(clock / DAY).toFixed(2).padStart(6)}  energy ${g.s.total.toExponential(1).padStart(8)}  rate ${g.rate().toExponential(1).padStart(8)}  ${extra}`)
@@ -148,7 +145,7 @@ function live(index: number): Prices {
     powerBot(g)
     if (p === 10) {
       // Lighting the hole's own stars and giving up all the others, by turns.
-      const food = CONSTELLATIONS.filter((c) => !c.dream)
+      const food = CONS.filter((c) => !c.dream)
       const rest = food.filter((c) => c.phase < 10).map((c, i, a) => ({ id: `!${c.id}`, f: 0.06 + (i / a.length) * 0.82 }))
       const own = food.filter((c) => c.phase === 10).map((c, i) => ({ id: `!${c.id}`, f: 0.91 + i * 0.022 }))
       due = [...due.map((d) => ({ id: d.id, f: d.f * 0.86 })), ...rest, ...own].sort((a, b) => a.f - b.f)
@@ -191,13 +188,12 @@ function live(index: number): Prices {
     if (p < 10) onward(p)
   }
   // Dark stars lit earlier than expected still need prices.
-  for (const c of CONSTELLATIONS) if (c.dream && !life.dark.includes(c.dream)) {
-    c.fx.forEach((fx, i) => {
-      const x = turnOf(c, i)
-      const p = Math.floor(x)
-      const like = schedule(p).find((d) => d.f >= x - p) ?? schedule(p).at(-1)!
-      prices.cost[`${c.id}.${i}`] = Array.from({ length: parse(fx).ranks }, (_, r) => nice((prices.cost[like.id][0] ?? 1) * 1.2 * (r + 1)))
-    })
+  for (const star of STARS) {
+    if (!star.con.dream || life.dark.includes(star.con.dream)) continue
+    const x = turnOf(star)
+    const due = schedule(Math.floor(x))
+    const like = due.find((d) => d.f >= x % 1) ?? due.at(-1)!
+    prices.cost[star.id] = Array.from({ length: star.ranks }, (_, r) => nice((prices.cost[like.id][0] ?? 1) * 1.2 * (r + 1)))
   }
   for (const p in END) prices.end[p] = END[p]
   report.push(`  pace at the end ×${g.pace().toFixed(1)}, ${g.s.firsts.length} achievements, ${g.s.reflected.length} reflected, ${g.s.filaments.length} filaments, playing ×${g.stat('active').toFixed(2)}`)

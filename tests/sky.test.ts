@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { parse } from '../src/core/effects'
-import { SKY, type Game } from '../src/core/game'
+import type { Game } from '../src/core/game'
 import { jump } from '../src/core/jump'
+import { CON, CONS, SKY, STAR, STARS } from '../src/core/stars'
 import { GUIDE } from '../src/data/guide'
-import { CONSTELLATIONS, SETS } from '../src/data/constellations'
+import { SETS } from '../src/data/constellations'
 import type { PhaseId } from '../src/core/types'
 import { EMBLEMS } from '../src/data/emblems'
 import { TWINS } from '../src/data/twins'
@@ -13,7 +14,7 @@ import { SkyMap, type Pick } from '../src/ui/sky'
 it('lets the arrow keys reach every star', () => {
   const g = jump(4, 0.6)
   const map = new SkyMap(g)
-  const at = (p: Pick) => (p.kind === 'star' ? SKY[p.con].stars[p.i] : p.kind === 'dark' ? SKY[`dark.${p.id}`] : SKY['gate.4'])
+  const at = (p: Pick) => (p.kind === 'star' ? STAR[p.id] : p.kind === 'dark' ? SKY[`dark.${p.id}`] : SKY['gate.4'])
   const step = (x: number, y: number) => map.select(map.toward(x, y) ?? map.picked)
   step(0, 0)
   const first = map.picked!
@@ -31,31 +32,30 @@ it('lets the arrow keys reach every star', () => {
       todo.push(map.picked)
     }
   }
-  const stars = CONSTELLATIONS.flatMap((c) => c.fx.map((_, i) => [c.id, i] as const)).filter(([c, i]) => ['lit', 'open'].includes(g.starState(c, i)!))
-  expect(stars.filter(([con, i]) => !seen.has(JSON.stringify({ kind: 'star', con, i })))).toEqual([])
+  const stars = STARS.filter((x) => ['lit', 'open'].includes(g.starState(x.id)!))
+  expect(stars.filter(({ id }) => !seen.has(JSON.stringify({ kind: 'star', id })))).toEqual([])
 })
 
 it('shows the second star of a double only up close, and only once its star is lit', () => {
   const g = jump(5, 0.9)
   const map = new SkyMap(g)
-  const beside = (con: string, i: number, z: number) => {
-    const star = SKY[con].stars[i]
-    Object.assign(map, { x: star.x, y: star.y, z, picked: { kind: 'star', con, i } })
-    return [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, y]) => map.toward(x, y)).some((p) => p?.kind === 'twin' && p.con === con && p.i === i)
+  const beside = (id: string, z: number) => {
+    const { x, y } = STAR[id]
+    Object.assign(map, { x, y, z, picked: { kind: 'star', id } })
+    return [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, y]) => map.toward(x, y)).some((p) => p?.kind === 'twin' && p.id === id)
   }
   for (const id of Object.keys(TWINS)) {
-    const [con, i] = [id.split('.')[0], +id.split('.')[1]]
     g.s.stars[id] = 1
     g.touch()
-    expect([beside(con, i, 40), beside(con, i, 120)], id).toEqual([false, true])
+    expect([beside(id, 40), beside(id, 120)], id).toEqual([false, true])
     delete g.s.stars[id]
     g.touch()
-    expect(beside(con, i, 120), id).toBe(false)
+    expect(beside(id, 120), id).toBe(false)
   }
 })
 
 it('keeps every double with the star it is about', () => {
-  expect(Object.keys(TWINS).map((id) => SKY[id.split('.')[0]].stars[+id.split('.')[1]].name)).toEqual(['δ2 Lyra', 'ε2 Lyra', 'δ Cepheus'])
+  expect(Object.keys(TWINS).map((id) => STAR[id].name)).toEqual(['δ2 Lyra', 'ε2 Lyra', 'δ Cepheus'])
 })
 
 it('has a word for every phase', () => {
@@ -63,15 +63,16 @@ it('has a word for every phase', () => {
 })
 
 it('never lets plain energy be the obvious star to buy', () => {
-  const plain = CONSTELLATIONS.flatMap((c) => c.fx.flatMap((f) => parse(f).options[0])).filter((e) => 'stat' in e && e.stat === 'energy')
+  const plain = STARS.flatMap((x) => x.effects).filter((e) => 'stat' in e && e.stat === 'energy')
   expect(plain.every((e) => 'per' in e && e.per && e.v <= 1.05)).toBe(true)
 })
 
 /** Light every star of a constellation, or all but the last. */
 const light = (g: Game, con: string, short = 0) => {
-  const n = CONSTELLATIONS.find((c) => c.id === con)!.fx.length
-  for (let i = 0; i < n - short; i++) g.s.stars[`${con}.${i}`] ??= 1
-  if (short) delete g.s.stars[`${con}.${n - 1}`]
+  CON[con].stars.forEach(({ id }, i, all) => {
+    if (i < all.length - short) g.s.stars[id] ??= 1
+    else delete g.s.stars[id]
+  })
   g.touch()
 }
 const power = (g: Game, id: string) => g.powers().find((x) => x.id === id)
@@ -137,7 +138,7 @@ describe('powers', () => {
   })
 
   it('always offer something to choose between', () => {
-    for (const src of [...CONSTELLATIONS.map((c) => c.power), ...Object.values(SETS)]) expect(parse(src).options.length, src).toBeGreaterThan(1)
+    for (const src of [...CONS.map((c) => c.power), ...Object.values(SETS)]) expect(parse(src).options.length, src).toBeGreaterThan(1)
   })
 
   it('of the first court reward either long volleys or fresh ones', () => {
@@ -151,7 +152,7 @@ describe('powers', () => {
 })
 
 it('gives every option of every power a sign of its own, in a colour that differs from the others beside it', () => {
-  const all = [...CONSTELLATIONS.map((c) => [c.id, c.power]), ...Object.entries(SETS).map(([p, src]) => [`set.${p}`, src])]
+  const all = [...CONS.map((c) => [c.id, c.power]), ...Object.entries(SETS).map(([p, src]) => [`set.${p}`, src])]
   for (const [id, src] of all) {
     expect(EMBLEMS[id], id).toHaveLength(parse(src).options.length)
     expect(new Set(EMBLEMS[id].map((x) => x.color)).size, id).toBe(EMBLEMS[id].length)
