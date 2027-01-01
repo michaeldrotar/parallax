@@ -128,13 +128,15 @@ export function clear() {
 /** For accounts: an older game leaves alone what a newer one has saved. Goes up when it couldn't play that right. */
 export const VERSION = 1
 
+/** A first life that has yet to leave the dark is not a game that anybody would miss. */
+export const begun = ({ phase, cycle }: Save) => phase > 1 || cycle > 1
+
 /** The save as an account keeps it: null for none, or for a life that has yet to leave the dark, and undefined if it can't be read. */
 export function kept(): string | null | undefined {
   try {
     const raw = localStorage.getItem(slot)
     if (!raw) return null
-    const { phase, cycle } = revive(raw)
-    return phase === 1 && cycle === 1 ? null : raw
+    return begun(revive(raw)) ? raw : null
   } catch {
     return undefined
   }

@@ -4,6 +4,7 @@ import { app, hear, redraw } from './app'
 import { toast } from './director'
 import { meaning } from './face'
 import { awake, back, go, last, nearest, openSettings, pageKey, place, reach, start, step, turn } from './keys'
+import { fromStudio } from './out'
 import { hold, letGo } from './saved'
 import { skyKey, skyMap } from './skyview'
 
@@ -129,8 +130,12 @@ async function type(field: HTMLTextAreaElement) {
   typing = true
   release()
   const url = 'https://www.stayputgames.com/keyboard/keyboard.js'
-  await import(/* @vite-ignore */ url).then((it) => it.openKeyboard(field)).catch(() => {})
+  await fromStudio(url).then((it) => {
+    app.keyless = false
+    return it.openKeyboard(field)
+  }, () => void (app.keyless = true)).catch(() => {})
   typing = false
+  redraw()
 }
 
 /** Which buttons were pressed for the scene. A press that closes something isn't meant for the scene as well. */

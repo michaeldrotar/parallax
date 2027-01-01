@@ -120,9 +120,13 @@ Players who sign in, in Settings or on the homepage, also keep the save in their
 - **A first life that is still in The Dark is not a game yet**, so it never takes the place of one.
 - **A save that replaces another**, such as from a code, an old address or after damage, calls `apart`, so that the player is asked before it replaces the one in the account.
 
+A game that starts without a connection keeps trying to reach the account, and goes on from there once it can. Whatever else needs a connection goes through [`src/ui/out.ts`](src/ui/out.ts), so that the game says so instead of leaving for a page that isn't there.
+
 To try it locally, run the studio site and its save store as that link describes, then start the game with `VITE_ACCOUNT` set to the address of the local `account.js`.
 
-The game has been at michaeldrotar.com/parallax and then at parallax.stayputgames.com. Old links still work and bring the save along, one address at a time. [`vercel.json`](vercel.json) answers parallax.stayputgames.com with [`moved/index.html`](moved/index.html), which sends the player on, and every page here takes in what it sends. Players who come straight to `/play` here are sent there and back once, before their first game. The rules are in [`src/moved.ts`](src/moved.ts).
+The game has been at michaeldrotar.com/parallax and then at parallax.stayputgames.com. Old links still work and bring the save along, one address at a time. When someone opens `/play` here, the game also asks parallax.stayputgames.com for its save in a hidden frame, until it has had an answer. A first game waits two seconds at most. [`vercel.json`](vercel.json) answers parallax.stayputgames.com with [`moved/index.html`](moved/index.html), which sends the player on, and every page here takes in what it sends. The rules are in [`src/moved.ts`](src/moved.ts).
+
+Only the window that plays puts that save in place, in [`src/ui/older.tsx`](src/ui/older.tsx). If there is a game here already, the player chooses, and can go back to the other one in Settings.
 
 Only one window plays at a time, so that a save cannot earn twice ([`src/ui/seat.ts`](src/ui/seat.ts)). Any other runs nothing until the first closes or the player chooses to play there, and only then reads the save. Previews with `?dev` are exempt.
 
