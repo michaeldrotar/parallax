@@ -1,6 +1,6 @@
-import { CONSTELLATIONS } from '../data/constellations'
 import { FIRSTS } from '../data/firsts'
-import { between, SKY, type Game } from './game'
+import type { Game } from './game'
+import { between, CON, STARS } from './stars'
 
 /** Earns the achievements for playing the phases behind it, as someone who plays a little would have. */
 export function handBot(g: Game) {
@@ -14,7 +14,7 @@ export function handBot(g: Game) {
 export function dreamBot(g: Game, most = 0.25) {
   const s = g.s
   if (!s.dark.length) return
-  const big = [...g.finished].sort((a, b) => SKY[b].stars.length - SKY[a].stars.length)
+  const big = [...g.finished].sort((a, b) => CON[b].stars.length - CON[a].stars.length)
   if (s.dark.includes('ascend')) for (const id of big) if (s.ascendant.length < Math.ceil(g.stat('ascend') * most) && !s.ascendant.includes(id)) g.toggleAscendant(id)
   if (s.dark.includes('companion') && !s.companion && s.phase > 5) g.setCompanion(5)
   if (s.dark.includes('filaments') && s.filaments.length < Math.floor(g.stat('filaments') * most)) {
@@ -39,20 +39,18 @@ export function dreamBot(g: Game, most = 0.25) {
     if (s.shadow >= g.reflectCost() && s.reflected.length < 14 * most) {
       let best = ''
       let top = g.rate()
-      for (const c of CONSTELLATIONS)
-        if (c.phase === s.phase || c.dream) c.fx.forEach((_, i) => {
-          const id = `${c.id}.${i}`
-          if (!g.rank(id) || s.reflected.includes(id) || !g.reflectable(id)) return
-          // See what it would do, then put it back.
-          s.reflected.push(id)
-          g.touch()
-          if (g.rate() > top) {
-            top = g.rate()
-            best = id
-          }
-          s.reflected.pop()
-          g.touch()
-        })
+      for (const { id, con } of STARS) {
+        if ((con.phase !== s.phase && !con.dream) || !g.rank(id) || s.reflected.includes(id) || !g.reflectable(id)) continue
+        // See what it would do, then put it back.
+        s.reflected.push(id)
+        g.touch()
+        if (g.rate() > top) {
+          top = g.rate()
+          best = id
+        }
+        s.reflected.pop()
+        g.touch()
+      }
       if (best) g.reflect(best)
     }
   }

@@ -1,6 +1,7 @@
 import { DARK_STARS } from '../data/constellations'
 import { num, time } from '../core/format'
-import { COMPANIONS, SKY } from '../core/game'
+import { COMPANIONS } from '../core/game'
+import { CON } from '../core/stars'
 import type { PhaseId } from '../core/types'
 import { PHASES } from '../scenes/scene'
 import { app, redraw, useLive } from './app'
@@ -61,14 +62,14 @@ export function Dream() {
             <p class="note">{s.companion ? COMPANIONS[s.companion]!.text + '.' : 'Choose a phase to keep you company. Your bond grows as you play or rest.'}</p>
           </Section>
         )}
-        {own('ascend') && <Section title="Ascendant" aside={`${s.ascendant.length}/${Math.floor(g.stat('ascend'))}`}><p class="note">{s.ascendant.length ? s.ascendant.map((c) => SKY[c].name).join(', ') : 'Select a finished constellation in the star map to raise it.'}</p></Section>}
+        {own('ascend') && <Section title="Ascendant" aside={`${s.ascendant.length}/${Math.floor(g.stat('ascend'))}`}><p class="note">{s.ascendant.length ? s.ascendant.map((c) => CON[c].name).join(', ') : 'Select a finished constellation in the star map to raise it.'}</p></Section>}
         {own('filaments') && (
           <Section title="Dark matter" aside={`${s.filaments.length}/${Math.floor(g.stat('filaments'))}`}>
-            {s.filaments.map(([a, b], i) => <div class="row"><span class="grow">{SKY[a].name} to {SKY[b].name}</span><span class="price">×{g.filamentPower(a, b).toFixed(2)}</span><Button kind="quiet" onClick={() => { g.untie(i); redraw() }}>Untie</Button></div>)}
+            {s.filaments.map(([a, b], i) => <div class="row"><span class="grow">{CON[a].name} to {CON[b].name}</span><span class="price">×{g.filamentPower(a, b).toFixed(2)}</span><Button kind="quiet" onClick={() => { g.untie(i); redraw() }}>Untie</Button></div>)}
             {!s.filaments.length && <p class="note">Tie two finished constellations together in the star map. Longer filaments give more energy.</p>}
           </Section>
         )}
-        {own('white') && <Section title="White hole" aside={`${s.keep.length}/${Math.floor(g.stat('keep'))}`}><p class="note">{s.keep.length ? `${s.keep.map((c) => SKY[c].name).join(', ')} will still be lit when you wake.` : 'Choose Keep lit on a constellation to carry its stars into your next life.'}</p></Section>}
+        {own('white') && <Section title="White hole" aside={`${s.keep.length}/${Math.floor(g.stat('keep'))}`}><p class="note">{s.keep.length ? `${s.keep.map((c) => CON[c].name).join(', ')} will still be lit when you wake.` : 'Choose Keep lit on a constellation to carry its stars into your next life.'}</p></Section>}
 
         <Section title="Dark stars" aside={`${s.dark.length}/${DARK_STARS.length}`}>
           {DARK_STARS.map((d) => {

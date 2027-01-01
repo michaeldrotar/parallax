@@ -1,8 +1,8 @@
-import { CONSTELLATIONS } from '../data/constellations'
 import { powerBot } from './bots'
 import { Game, PRICES } from './game'
 import { fresh } from './save'
 import { schedule } from './schedule'
+import { CONS } from './stars'
 import type { PhaseId } from './types'
 
 const end = (p: number) => PRICES[0].end[p] ?? 0
@@ -43,7 +43,7 @@ export function jump(phase: PhaseId, f: number, now = Date.now()): Game {
     live(g, span(phase) * Math.max(0.002, f))
     s.tau += s.phaseTau
     if (phase === 10) {
-      const food = CONSTELLATIONS.filter((c) => !c.dream && c.phase < 10).map((c) => c.id)
+      const food = CONS.filter((c) => !c.dream && c.phase < 10).map((c) => c.id)
       for (const id of food.slice(0, Math.floor(food.length * Math.max(0, (f - 0.06) / 0.86)))) {
         s.energy = 1e299
         g.swallow(id)

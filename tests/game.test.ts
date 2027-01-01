@@ -2,11 +2,12 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { dreamBot } from '../src/core/bots'
 import { parse } from '../src/core/effects'
 import { everything } from '../src/core/free'
-import { Game, PRICES, SKY } from '../src/core/game'
+import { Game, PRICES } from '../src/core/game'
 import { jump } from '../src/core/jump'
 import { decode, encode, fresh, load, store } from '../src/core/save'
+import { CON, CONS, STARS } from '../src/core/stars'
 import type { PhaseId } from '../src/core/types'
-import { CONSTELLATIONS, DARK_STARS, GATES, SETS } from '../src/data/constellations'
+import { DARK_STARS, GATES, SETS } from '../src/data/constellations'
 
 const HOUR = 3600e3
 /** A game with its own clock. */
@@ -23,27 +24,24 @@ function spendAll(g: Game) {
   return g.s.energy - e
 }
 const finish = (g: Game, con: string) => {
-  CONSTELLATIONS.find((c) => c.id === con)!.fx.forEach((_, i) => (g.s.stars[`${con}.${i}`] = 1))
+  for (const x of CON[con].stars) g.s.stars[x.id] = 1
   g.touch()
 }
 
 describe('the sky', () => {
   it('has a star for every effect, all of them joined up', () => {
-    for (const c of CONSTELLATIONS) {
-      const { stars, edges } = SKY[c.id]
-      expect(stars.length, c.id).toBe(c.fx.length)
+    for (const { id, fx, stars, edges } of CONS) {
+      expect(stars.length, id).toBe(fx.length)
       const seen = new Set([0])
       for (let k = 0; k < stars.length; k++) for (const [a, b] of edges) if (seen.has(a) || seen.has(b)) seen.add(a).add(b)
-      expect(seen.size, c.id).toBe(stars.length)
+      expect(seen.size, id).toBe(stars.length)
     }
   })
 
   it('has a price for every star and gate in every life', () => {
     PRICES.forEach((p, life) => {
-      for (const c of CONSTELLATIONS)
-        c.fx.forEach((f, i) => {
-          for (let r = 0; r < parse(f).ranks; r++) expect(p.cost[`${c.id}.${i}`]?.[r], `life ${life + 1} ${c.id}.${i} rank ${r}`).toBeGreaterThan(0)
-        })
+      for (const { id, ranks } of STARS)
+        for (let r = 0; r < ranks; r++) expect(p.cost[id]?.[r], `life ${life + 1} ${id} rank ${r}`).toBeGreaterThan(0)
       for (const g of GATES) expect(p.gate[g.to], `life ${life + 1} gate ${g.to}`).toBeGreaterThan(0)
     })
   })
@@ -53,7 +51,7 @@ describe('the sky', () => {
     g.s.energy = 1e6
     expect(g.buy('Lyr.0')).toBe(false)
     g.s.count.hits = 4
-    expect(g.starState('Lyr', 0)).toBe('open')
+    expect(g.starState('Lyr.0')).toBe('open')
     expect(g.buy('Lyr.0')).toBe(true)
     expect(g.stat('speed')).toBeGreaterThan(new Game(fresh(0)).stat('speed'))
   })
@@ -201,7 +199,7 @@ describe('gates', () => {
   it('stay shut until every constellation of the phase is finished', () => {
     const { g } = at(3, 1)
     g.s.energy = 1e299
-    const [con] = CONSTELLATIONS.filter((c) => c.phase === 3 && !c.dream)
+    const [con] = CONS.filter((c) => c.phase === 3 && !c.dream)
     delete g.s.stars[`${con.id}.0`]
     g.touch()
     expect(g.stat('energy')).toBeGreaterThan(0)
@@ -308,7 +306,7 @@ describe('later lives', () => {
     expect(g.tie(a, b)).toBe(true)
     expect(g.stat('energy')).toBeGreaterThan(before)
     expect(g.tie(a, b)).toBe(false)
-    const locked = CONSTELLATIONS.find((c) => !g.finished.includes(c.id))!.id
+    const locked = CONS.find((c) => !g.finished.includes(c.id))!.id
     expect(g.tie(a, locked)).toBe(false)
   })
 
@@ -332,7 +330,7 @@ describe('later lives', () => {
     finish(g, 'Lyr')
     expect(g.toggleKeep('Lyr')).toBe(true)
     g.s.phase = 10
-    for (const c of CONSTELLATIONS) if (!c.dream) g.s.swallowed.push(c.id)
+    for (const c of CONS) if (!c.dream) g.s.swallowed.push(c.id)
     g.touch()
     expect(g.fall()).toBe(true)
     expect(Object.keys(g.s.stars).every((k) => k.startsWith('Lyr.'))).toBe(true)
@@ -500,9 +498,9 @@ describe('free play', () => {
     for (let p = 1 as PhaseId; p <= 10; p++) {
       const { g } = free(p)
       g.tick(1)
-      const seen = CONSTELLATIONS.filter((c) => !c.dream && (c.phase <= p || c.id === 'Lyr'))
+      const seen = CONS.filter((c) => !c.dream && (c.phase <= p || c.id === 'Lyr'))
       expect(seen.every((c) => c.fx.every((_, i) => g.maxed(`${c.id}.${i}`))), `phase ${p}`).toBe(true)
-      expect(g.powers().every((x) => x.options.length === parse(x.id.startsWith('set.') ? SETS[+x.id.slice(4)] : CONSTELLATIONS.find((c) => c.id === x.id)!.power).options.length)).toBe(true)
+      expect(g.powers().every((x) => x.options.length === parse(x.id.startsWith('set.') ? SETS[+x.id.slice(4)] : CON[x.id].power).options.length)).toBe(true)
       expect([g.reward(100), g.hit(100, 1), g.rate(), g.s.energy, g.goals(), g.gate(), g.openGate(), g.canFall, g.feats()]).toEqual([0, 0, 0, 0, [], null, false, false, []])
       expect(g.s.phase).toBe(p)
     }

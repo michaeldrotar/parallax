@@ -1,5 +1,5 @@
 import type { GameEvent } from '../../core/game'
-import { CON, SKY } from '../../core/game'
+import { CON, CONS } from '../../core/stars'
 import type { Gfx, RGB } from '../../gfx/gfx'
 import type { Pointer, SceneCtx, SceneFactory } from '../../scenes/scene'
 import { clamp, ease, mix, near, Particles, starColor, TAU } from '../../scenes/fx'
@@ -96,15 +96,15 @@ export const holeScene: SceneFactory = (ctx: SceneCtx) => {
   /** The constellations not yet given up, far behind everything. */
   const place = () => {
     const have = new Set(ctx.game.edible())
-    const ids = Object.keys(CON).filter((id) => !CON[id].dream)
+    const ids = CONS.filter((c) => !c.dream)
     figures = ids
-      .map((id, i) => ({ id, a: i * 2.39996, r: 2.9 + 7.4 * Math.sqrt((i + 0.5) / ids.length), turn: i * 1.7, k: 1 }))
+      .map(({ id }, i) => ({ id, a: i * 2.39996, r: 2.9 + 7.4 * Math.sqrt((i + 0.5) / ids.length), turn: i * 1.7, k: 1 }))
       .filter((f) => have.has(f.id))
   }
   place()
 
   const swallow = (id: string) => {
-    const con = SKY[id]
+    const con = CON[id]
     const f = figures.find((x) => x.id === id) ?? { id, a: Math.random() * TAU, r: 4.5, turn: 0, k: 1 }
     figures = figures.filter((x) => x.id !== id)
     const at = stars(f)
@@ -135,7 +135,7 @@ export const holeScene: SceneFactory = (ctx: SceneCtx) => {
   const drawFalling = (g: Gfx, f: Falling) => {
     const lit = clamp(f.t / 0.5) * clamp(1.6 - f.t / 2.4)
     if (lit > 0)
-      for (const [i, j] of SKY[f.id].edges) {
+      for (const [i, j] of CON[f.id].edges) {
         const a = f.stars[i]
         const b = f.stars[j]
         if (a.r > 0 && b.r > 0) g.line(Math.cos(a.a) * a.r, Math.sin(a.a) * a.r, Math.cos(b.a) * b.r, Math.sin(b.a) * b.r, 0.009, [0.7, 0.8, 1.2], 0.6 * lit, 0.12, 0.3)
@@ -420,7 +420,7 @@ export const holeScene: SceneFactory = (ctx: SceneCtx) => {
   }
 
   function stars(f: Figure) {
-    const con = SKY[f.id]
+    const con = CON[f.id]
     const a = f.a + drift * 0.004
     const cx = Math.cos(a) * f.r
     const cy = Math.sin(a) * f.r
@@ -437,7 +437,7 @@ export const holeScene: SceneFactory = (ctx: SceneCtx) => {
   function farFigures(g: Gfx, left: number) {
     for (const f of figures) {
       const at = stars(f).map((p) => bent(p.x, p.y, h))
-      const con = SKY[f.id]
+      const con = CON[f.id]
       for (const [a, b] of con.edges) g.line(at[a].x, at[a].y, at[b].x, at[b].y, 0.005, [0.4, 0.5, 0.85], 0.17)
       con.stars.forEach((s, i) => {
         const size = 0.014 + 0.011 * clamp(4.5 - s.mag, 0, 4)

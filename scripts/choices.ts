@@ -5,8 +5,9 @@
  * engine's output with not buying it: at once, and after a tenth of the phase.
  * No star should stand far above the others for long.
  */
-import { CON, PRICES, type Game } from '../src/core/game'
-import { describe, parse } from '../src/core/effects'
+import { PRICES, type Game } from '../src/core/game'
+import { STAR, STARS } from '../src/core/stars'
+import { describe } from '../src/core/effects'
 import { jump } from '../src/core/jump'
 import type { PhaseId } from '../src/core/types'
 
@@ -30,10 +31,7 @@ function live(g: Game): [number, number] {
 
 for (const f of [0.05, 0.25, 0.5, 0.75]) {
   const g = jump(p, f, 0)
-  const open = Object.values(CON).filter((c) => c.phase === p && !c.dream).flatMap((c) => c.fx.map((_, i) => `${c.id}.${i}`)).filter((id) => {
-    const [con, i] = id.split('.')
-    return ['lit', 'open'].includes(g.starState(con, +i)!) && !g.maxed(id)
-  })
+  const open = STARS.filter(({ id, con }) => con.phase === p && !con.dream && ['lit', 'open'].includes(g.starState(id)!) && !g.maxed(id)).map((x) => x.id)
   const [a, b] = live(g)
   const rows = open.map((id) => {
     const rank = g.rank(id)
@@ -41,8 +39,7 @@ for (const f of [0.05, 0.25, 0.5, 0.75]) {
     const [x, y] = live(g)
     if (rank) g.s.stars[id] = rank
     else delete g.s.stars[id]
-    const [con, i] = id.split('.')
-    return { id, now: x / a - 1, later: y / b - 1, text: parse(CON[con].fx[+i]).options.map((o) => o.map((e) => describe(e)).join(', ')).join(' or ') }
+    return { id, now: x / a - 1, later: y / b - 1, text: STAR[id].effects.map((e) => describe(e)).join(', ') }
   })
   console.log(`\n${Math.round(f * 100)}% of the way`)
   const pct = (n: number) => `${n >= 0 ? '+' : ''}${(n * 100).toFixed(0)}%`.padStart(7)

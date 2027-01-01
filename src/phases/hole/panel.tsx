@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'preact/hooks'
 import { mult, num, pct, time } from '../../core/format'
-import { CON, Game, SKY } from '../../core/game'
+import { Game } from '../../core/game'
+import { CON } from '../../core/stars'
 import { app, changed, redraw, useLive } from '../../ui/app'
 import { fall } from '../../ui/director'
 import { Bar, Button, Section, Slider, Stat } from '../../ui/kit'
@@ -72,7 +73,7 @@ function Give() {
         <div class="hole-list" role="radiogroup" aria-label="Constellation to give up">
           {shown.map((x) => (
             <button type="button" key={x.id} class="hole-row" role="radio" aria-checked={x.id === id} onClick={() => pick(x.id)}>
-              {SKY[x.id].name}
+              {CON[x.id].name}
               <span>mass {mult(x.gain)}</span>
             </button>
           ))}
@@ -90,7 +91,7 @@ function Give() {
         <Bar value={s.energy / cost} label="Energy towards the price" />
         <div class="hole-wide">
           <Button kind="main" disabled={short > 0} onClick={() => { if (g.swallow(id)) pick(''); redraw() }}>
-            Let {SKY[id].name} fall · <span class="price">{num(cost, s.settings.sci)}</span>
+            Let {CON[id].name} fall · <span class="price">{num(cost, s.settings.sci)}</span>
           </Button>
         </div>
         {short > 0 && <p class="note">Enough energy in about {time(short / Math.max(1e-300, g.rate() * g.pace()))}.</p>}

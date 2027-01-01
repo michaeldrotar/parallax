@@ -1,30 +1,17 @@
-import { CONSTELLATIONS, DARK_STARS, GATES, SETS, THIRD, type ConDef } from '../data/constellations'
+import { DARK_STARS, GATES, SETS, THIRD } from '../data/constellations'
 import { STATS, type DriverName, type FlagName, type StatName } from '../data/stats'
-import sky from '../data/sky.gen.json'
 import table from '../data/costs.gen.json'
 import { ENGINES } from '../phases/engines'
 import { FEAT, FEATS } from '../data/feats'
 import { FIRST, FIRSTS } from '../data/firsts'
 import { parse, resolve, whole, type Effect } from './effects'
 import { fresh, tallied, type Save } from './save'
+import { between, CON, CONS, crosses, STAR, STARS, type Star } from './stars'
 import type { PhaseId } from './types'
 
-interface SkyStar { x: number; y: number; mag: number; bv: number; name: string }
-interface SkyCon { name: string; x: number; y: number; r: number; stars: SkyStar[]; edges: [number, number][] }
-export const SKY = sky as unknown as Record<string, SkyCon>
-export const CON: Record<string, ConDef> = Object.fromEntries(CONSTELLATIONS.map((c) => [c.id, c]))
 export interface Prices { cost: Record<string, number[]>; gate: Record<string, number>; base: Record<string, number>; swallow: number[]; end: Record<string, number> }
 /** One price list per life; the last one serves every life after it. */
 export const PRICES = table as Prices[]
-
-const ADJ: Record<string, number[][]> = {}
-for (const c of CONSTELLATIONS) {
-  ADJ[c.id] = SKY[c.id].stars.map(() => [])
-  for (const [a, b] of SKY[c.id].edges) {
-    ADJ[c.id][a].push(b)
-    ADJ[c.id][b].push(a)
-  }
-}
 
 /** Which phase each long-run companion helps, and with what. */
 export const COMPANIONS: Partial<Record<PhaseId, { stat: StatName; per: number; text: string }>> = {
@@ -52,7 +39,8 @@ export type GameEvent =
   | { type: 'reborn'; echoes: number }
   | { type: 'change' }
 
-export type Goal = { kind: 'star'; con: string; i: number; cost: number } | { kind: 'gate'; cost: number }
+/** Something that energy can buy: a star, or the gate. */
+export interface Goal { kind: 'star' | 'gate'; id: string; cost: number }
 
 /** A choice the player holds: one for each finished constellation of this phase, and one for each phase behind them. */
 export interface Power {
@@ -69,8 +57,9 @@ export interface Power {
 
 /** The power of a whole phase, not of one constellation. */
 export const isSet = (id: string) => id.startsWith('set.')
-/** How far apart two constellations are on the map. */
-export const between = (a: string, b: string) => Math.hypot(SKY[a].x - SKY[b].x, SKY[a].y - SKY[b].y)
+
+/** The stars that each phase is about. */
+const OWN = Array.from({ length: 11 }, (_, p) => STARS.filter((x) => x.con.phase === p && !x.con.dream))
 
 /** What a power does as it is set now. */
 const inUse = (x: Power): Effect[] => x.options[x.side] ?? []
@@ -147,7 +136,7 @@ export class Game {
   driver(d: DriverName): number {
     const s = this.s
     switch (d) {
-      case 'stars': return CONSTELLATIONS.reduce((n, c) => (c.phase === s.phase && !c.dream ? n + this.lit(c.id) : n), 0)
+      case 'stars': return this.present.filter((x) => s.stars[x.id]).length
       case 'cons': return this.finished.filter((id) => CON[id].phase === s.phase && !CON[id].dream).length
       case 'mastery': return Object.keys(s.mastery).reduce((n, k) => n + this.mastery(+k as PhaseId), 0)
       case 'rally': return Math.log2(1 + (s.count.bestRally ?? 0))
@@ -175,14 +164,10 @@ export class Game {
     const add = new Map<string, number>()
     const mul = new Map<string, number>()
     this.flags.clear()
-    this.starCount = 0
-    this.finished = []
-    for (const c of CONSTELLATIONS) {
-      if (this.asleep(c.id)) continue
-      const lit = this.lit(c.id)
-      this.starCount += lit
-      if (lit === c.fx.length && !s.swallowed.includes(c.id)) this.finished.push(c.id)
-    }
+    const awake = STARS.filter((x) => s.stars[x.id] && !this.asleep(x.con.id))
+    this.starCount = awake.length
+    this.finished = CONS.filter((c) => !this.asleep(c.id) && this.complete(c.id) && !s.swallowed.includes(c.id)).map((c) => c.id)
+    const powers = this.powers()
     const raise = (k: StatName, n: number) => add.set(k, (add.get(k) ?? 0) + n)
     const bump = (k: StatName, m: number) => mul.set(k, (mul.get(k) ?? 1) * m)
     const apply = (list: Effect[], rank: number, power = 1) => {
@@ -196,33 +181,15 @@ export class Game {
       }
     }
     // What strengthens other stars has to be known before them.
-    const early = (k: StatName) => {
-      let m = 1
-      for (const c of CONSTELLATIONS) {
-        if (!c.dream || this.asleep(c.id)) continue
-        const lit = c.fx.filter((_, i) => s.stars[`${c.id}.${i}`])
-        for (const f of lit) for (const e of parse(f).options[0]) if ('stat' in e && e.stat === k) m *= e.v
-        if (this.complete(c.id)) for (const e of this.power(c.id).options[this.side(c.id)] ?? []) if ('stat' in e && e.stat === k) m *= e.v
-      }
-      return m
-    }
+    const early = (k: StatName) => [...awake.map((x) => x.effects), ...powers.map(inUse)].flat().reduce((m, e) => ('stat' in e && e.stat === k ? m * e.v : m), 1)
     const [rise, reflect] = [early('rise'), early('reflect')]
-    for (const c of CONSTELLATIONS) {
-      if (this.asleep(c.id)) continue
-      const gone = s.swallowed.includes(c.id)
-      const up = s.ascendant.includes(c.id) && this.finished.includes(c.id) ? 1 + 0.15 * rise : 1
-      for (let i = 0; i < c.fx.length; i++) {
-        const id = `${c.id}.${i}`
-        if (!s.stars[id]) continue
-        const fx = parse(c.fx[i])
-        const rank = Math.min(s.stars[id], fx.ranks)
-        let list = fx.options[0]
-        // A swallowed star keeps its weight and loses its use.
-        if (gone) list = list.filter((e) => 'stat' in e && e.stat === 'energy')
-        apply(list, rank, up * (s.reflected.includes(id) ? 1 + 0.3 * reflect : 1))
-      }
+    const raised = (con: string) => (s.ascendant.includes(con) && this.finished.includes(con) ? 1 + 0.15 * rise : 1)
+    for (const { id, con, effects, ranks } of awake) {
+      // A swallowed star keeps its weight and loses its use.
+      const list = s.swallowed.includes(con.id) ? effects.filter((e) => 'stat' in e && e.stat === 'energy') : effects
+      apply(list, Math.min(s.stars[id], ranks), raised(con.id) * (s.reflected.includes(id) ? 1 + 0.3 * reflect : 1))
     }
-    for (const x of this.powers()) apply(inUse(x), 1, x.strength * (s.ascendant.includes(x.id) ? 1 + 0.15 * rise : 1))
+    for (const x of powers) apply(inUse(x), 1, x.strength * raised(x.id))
     bump('energy', 1 + FIRST * s.firsts.length)
     bump('energy', this.featPower())
     if (s.companion && COMPANIONS[s.companion]) {
@@ -242,18 +209,19 @@ export class Game {
     }
   }
 
+  /** The stars that this phase is about. */
+  private get present() {
+    return OWN[this.s.phase]
+  }
   /** How many stars of a constellation are lit. */
   private lit(con: string): number {
-    return CON[con].fx.filter((_, i) => this.s.stars[`${con}.${i}`]).length
+    return CON[con].stars.filter((x) => this.s.stars[x.id]).length
   }
   /** Every star of a constellation is lit, even if it has been swallowed since. */
   complete(con: string): boolean {
-    return this.lit(con) === CON[con].fx.length
+    return this.lit(con) === CON[con].stars.length
   }
 
-  private side(id: string) {
-    return Math.min(this.s.choice[id] ?? 0, this.power(id).options.length - 1)
-  }
   private power(id: string): Pick<Power, 'options' | 'shifts'> {
     const set = isSet(id)
     const all = parse(set ? SETS[+id.slice(4)] : CON[id].power).options
@@ -265,9 +233,12 @@ export class Game {
   powers(): Power[] {
     const { phase } = this.s
     const now = Math.max(2, phase)
-    const out: Power[] = []
-    for (const c of CONSTELLATIONS) if ((c.dream ? c.phase <= phase : c.phase === now) && this.complete(c.id)) out.push({ id: c.id, side: this.side(c.id), strength: 1, ...this.power(c.id) })
-    for (let p = phase - 1; p > 1; p--) out.push({ id: `set.${p}`, side: this.side(`set.${p}`), strength: 1, ...this.power(`set.${p}`) })
+    const ids = CONS.filter((c) => (c.dream ? c.phase <= phase : c.phase === now) && this.complete(c.id)).map((c) => c.id)
+    for (let p = phase - 1; p > 1; p--) ids.push(`set.${p}`)
+    const out = ids.map((id): Power => {
+      const { options, shifts } = this.power(id)
+      return { id, options, shifts, side: Math.min(this.s.choice[id] ?? 0, options.length - 1), strength: 1 }
+    })
     // What strengthens the other powers does not strengthen its own kind.
     const lift = (set: boolean, stat: StatName) =>
       out.reduce((n, x) => n + (isSet(x.id) === set || stat === 'amp' ? inUse(x).reduce((k, e) => k + ('stat' in e && e.stat === stat ? e.v * x.strength : 0), 0) : 0), 1)
@@ -561,9 +532,9 @@ export class Game {
         }
         continue
       }
-      for (const k of i ? [+i] : CON[con].fx.keys()) {
-        if (on) s.stars[`${con}.${k}`] = parse(CON[con].fx[k]).ranks
-        else delete s.stars[`${con}.${k}`]
+      for (const star of i ? [STAR[id]] : CON[con].stars) {
+        if (on) s.stars[star.id] = star.ranks
+        else delete s.stars[star.id]
       }
       // The first light can be found again.
       if (s.phase === 1) s.count.hits = on ? 10 : 0
@@ -591,15 +562,14 @@ export class Game {
   }
 
   /** 'lit', 'open' (can be bought when affordable), 'near' (glimpsed), or null (dark). */
-  starState(con: string, i: number): 'lit' | 'open' | 'near' | null {
-    const s = this.s
-    if (s.stars[`${con}.${i}`]) return 'lit'
-    if (this.free) return CON[con].dream || this.asleep(con) ? null : 'open'
-    if (!this.conOpen(con)) return null
-    const adj = ADJ[con][i]
-    if (i === 0 || adj.some((n) => s.stars[`${con}.${n}`])) return 'open'
-    if (adj.some((n) => n === 0 || ADJ[con][n].some((k) => s.stars[`${con}.${k}`]))) return 'near'
-    return null
+  starState(id: string): 'lit' | 'open' | 'near' | null {
+    const { con, i, near } = STAR[id]
+    const lit = (x: Star) => this.rank(x.id) > 0
+    if (lit(STAR[id])) return 'lit'
+    if (this.free) return con.dream || this.asleep(con.id) ? null : 'open'
+    if (!this.conOpen(con.id)) return null
+    if (i === 0 || near.some(lit)) return 'open'
+    return near.some((x) => x.i === 0 || x.near.some(lit)) ? 'near' : null
   }
 
   conOpen(id: string): boolean {
@@ -609,32 +579,28 @@ export class Game {
     if (c.phase > s.phase && id !== 'Lyr' && !s.stars[`${id}.0`]) return false
     if (c.from.startsWith('gate.')) return c.from === 'gate.1' ? (s.count.hits ?? 0) >= 4 || s.phase > 1 : !!s.stars[c.from]
     // A constellation grows from any lit star far enough along the one before it.
-    return this.lit(c.from) >= Math.min(3, Math.ceil(CON[c.from].fx.length / 3))
+    return this.lit(c.from) >= Math.min(3, Math.ceil(CON[c.from].stars.length / 3))
   }
 
   cost(id: string): number {
-    const r = this.rank(id)
-    const c = this.prices.cost[id]?.[r]
-    return c === undefined ? Infinity : c
+    return this.prices.cost[id]?.[this.rank(id)] ?? Infinity
   }
 
   maxed(id: string): boolean {
-    const [con, i] = id.split('.')
-    return this.rank(id) >= parse(CON[con].fx[+i]).ranks
+    return this.rank(id) >= STAR[id].ranks
   }
 
+  /** Within reach, and not yet as bright as it gets. */
+  private wanted(id: string): boolean {
+    return ['open', 'lit'].includes(this.starState(id)!) && !this.s.swallowed.includes(STAR[id].con.id) && !this.maxed(id)
+  }
   canBuy(id: string): boolean {
-    if (this.free) return false
-    const [con, i] = id.split('.')
-    const st = this.starState(con, +i)
-    return (st === 'open' || st === 'lit') && !this.s.swallowed.includes(con) && !this.maxed(id) && this.s.energy >= this.cost(id)
+    return !this.free && this.wanted(id) && this.s.energy >= this.cost(id)
   }
 
   /** Every star that could be lit right now. */
   affordable(): string[] {
-    const out: string[] = []
-    for (const c of CONSTELLATIONS) for (let i = 0; i < c.fx.length; i++) if (this.canBuy(`${c.id}.${i}`)) out.push(`${c.id}.${i}`)
-    return out
+    return STARS.filter((x) => this.canBuy(x.id)).map((x) => x.id)
   }
 
   /** Seconds until something can be afforded, at the present rate. */
@@ -644,19 +610,10 @@ export class Game {
 
   /** Everything that energy could buy next, whether or not there is enough yet. */
   goals(): Goal[] {
-    const out: Goal[] = []
-    if (this.free) return out
-    for (const c of CONSTELLATIONS) {
-      if (this.s.swallowed.includes(c.id) || this.asleep(c.id)) continue
-      for (let i = 0; i < c.fx.length; i++) {
-        const st = this.starState(c.id, i)
-        const cost = this.cost(`${c.id}.${i}`)
-        if ((st === 'open' || st === 'lit') && !this.maxed(`${c.id}.${i}`)) out.push({ kind: 'star', con: c.id, i, cost })
-      }
-    }
+    if (this.free) return []
+    const stars = STARS.filter((x) => this.wanted(x.id) && !this.asleep(x.con.id)).map(({ id }): Goal => ({ kind: 'star', id, cost: this.cost(id) }))
     const gate = this.gate()
-    if (gate?.ready) out.push({ kind: 'gate', cost: gate.cost })
-    return out
+    return gate?.ready ? [...stars, { kind: 'gate', id: gate.id, cost: gate.cost }] : stars
   }
 
   buy(id: string): boolean {
@@ -664,19 +621,17 @@ export class Game {
     const s = this.s
     s.energy -= this.cost(id)
     s.stars[id] = this.rank(id) + 1
-    const con = id.split('.')[0]
+    const con = STAR[id].con.id
     const had = this.finished.includes(con)
-    this.touch()
     this.refresh()
     this.emit({ type: 'star', id, rank: s.stars[id] })
     if (!had && this.finished.includes(con)) this.emit({ type: 'constellation', id: con })
-    this.emit({ type: 'change' })
     return true
   }
 
   /** Every star of this phase is lit and as bright as it gets, or has been given away. */
   private get spent() {
-    return CONSTELLATIONS.every((c) => c.dream || c.phase !== this.s.phase || this.s.swallowed.includes(c.id) || c.fx.every((_, i) => this.maxed(`${c.id}.${i}`)))
+    return this.present.every((x) => this.s.swallowed.includes(x.con.id) || this.maxed(x.id))
   }
 
   /** The gate out of this phase, if there is one. */
@@ -704,31 +659,23 @@ export class Game {
     if (ENGINES[p]) s.local[p] = ENGINES[p]!.init()
     this.touch()
     this.emit({ type: 'phase', to: p })
-    this.emit({ type: 'change' })
   }
 
   /** 0 to 1: how far through this phase the player is. Scenes age by it. */
   progress(): number {
     const s = this.s
     if (s.phase === 1) return Math.min(1, (s.count.hits ?? 0) / 10)
-    if (s.phase === 10 && this.free) return s.swallowed.length / CONSTELLATIONS.filter((c) => !c.dream && c.phase < 10).length
+    if (s.phase === 10 && this.free) return s.swallowed.length / CONS.filter((c) => !c.dream && c.phase < 10).length
     if (s.phase === 10) return Math.min(1, s.swallowed.length / Math.max(1, this.edible().length + s.swallowed.length))
-    let have = 0
-    let all = 0
-    for (const c of CONSTELLATIONS)
-      if (c.phase === s.phase && !c.dream)
-        c.fx.forEach((f, i) => {
-          all += parse(f).ranks
-          have += this.rank(`${c.id}.${i}`)
-        })
-    return all ? have / all : 0
+    const sum = (of: (x: Star) => number) => this.present.reduce((n, x) => n + of(x), 0)
+    return sum((x) => this.rank(x.id)) / sum((x) => x.ranks)
   }
 
   // ── The black hole ───────────────────────────────────────────────────────
 
   /** Constellations that could still be swallowed. What a second life opened does not fall. */
   edible(): string[] {
-    return CONSTELLATIONS.filter((c) => !c.dream && !this.s.swallowed.includes(c.id) && this.rank(`${c.id}.0`)).map((c) => c.id)
+    return CONS.filter((c) => !c.dream && !this.s.swallowed.includes(c.id) && this.rank(`${c.id}.0`)).map((c) => c.id)
   }
   swallowCost(): number {
     const t = this.prices.swallow
@@ -747,9 +694,8 @@ export class Game {
   swallow(id: string): boolean {
     const s = this.s
     if (s.phase !== 10 || !this.edible().includes(id) || s.energy < this.swallowCost()) return false
-    const own = CONSTELLATIONS.filter((c) => c.phase === 10 && !c.dream).map((c) => c.id)
     // The hole's own stars go last, once nothing more can be made of them.
-    if (own.includes(id) && (this.edible().some((e) => !own.includes(e)) || !this.spent)) return false
+    if (CON[id].phase === 10 && (this.edible().some((e) => CON[e].phase !== 10) || !this.spent)) return false
     s.energy -= this.swallowCost()
     s.mass *= this.swallowGain(id)
     s.swallowed.push(id)
@@ -757,7 +703,6 @@ export class Game {
     s.filaments = s.filaments.filter((f) => !f.includes(id))
     this.touch()
     this.emit({ type: 'swallow', id })
-    this.emit({ type: 'change' })
     return true
   }
 
@@ -767,7 +712,7 @@ export class Game {
 
   echoGain(): number {
     const s = this.s
-    const dream = CONSTELLATIONS.filter((c) => c.dream && this.finished.includes(c.id)).length
+    const dream = CONS.filter((c) => c.dream && this.finished.includes(c.id)).length
     return Math.floor((6 + Math.floor(s.firsts.length / 12) + dream * 1.5 + Math.min(6, s.cycle - 1)) * this.stat('echo'))
   }
 
@@ -790,7 +735,6 @@ export class Game {
     this.touch()
     next.keep = next.keep.slice(0, Math.floor(this.stat('keep')))
     this.emit({ type: 'reborn', echoes: got })
-    this.emit({ type: 'change' })
     return true
   }
 
@@ -807,7 +751,6 @@ export class Game {
     this.s.dark.push(id)
     this.touch()
     this.emit({ type: 'star', id: `dark.${id}`, rank: 1 })
-    this.emit({ type: 'change' })
     return true
   }
 
@@ -817,8 +760,7 @@ export class Game {
   }
   /** Whether reflecting a star would strengthen anything: some only switch something on. */
   reflectable(id: string): boolean {
-    const [con, i] = id.split('.')
-    return parse(CON[con].fx[+i]).options.some((o) => o.some((e) => 'stat' in e && (e.op === '*' || e.v < 1)))
+    return STAR[id].effects.some((e) => 'stat' in e && (e.op === '*' || e.v < 1))
   }
   reflectCost() {
     return 10 * 3 ** this.s.reflected.length
@@ -832,22 +774,20 @@ export class Game {
     return true
   }
 
-  toggleAscendant(id: string): boolean {
+  /** Give a finished constellation one of a few places, or take it back. */
+  private toggle(list: 'ascendant' | 'keep', id: string, may: boolean, most: number): boolean {
     const s = this.s
-    if (s.ascendant.includes(id)) s.ascendant = s.ascendant.filter((x) => x !== id)
-    else if (this.finished.includes(id) && s.ascendant.length < Math.floor(this.stat('ascend'))) s.ascendant.push(id)
+    if (s[list].includes(id)) s[list] = s[list].filter((x) => x !== id)
+    else if (may && s[list].length < Math.floor(most)) s[list].push(id)
     else return false
     this.changed()
     return true
   }
-
-  toggleKeep(id: string): boolean {
-    const s = this.s
-    if (s.keep.includes(id)) s.keep = s.keep.filter((x) => x !== id)
-    else if (s.dark.includes('white') && s.keep.length < Math.floor(this.stat('keep'))) s.keep.push(id)
-    else return false
-    this.emit({ type: 'change' })
-    return true
+  toggleAscendant(id: string) {
+    return this.toggle('ascendant', id, this.finished.includes(id), this.stat('ascend'))
+  }
+  toggleKeep(id: string) {
+    return this.toggle('keep', id, this.s.dark.includes('white'), this.stat('keep'))
   }
 
   filamentPower(a: string, b: string, pow = this.stat('filament')) {
@@ -860,11 +800,8 @@ export class Game {
     if (!this.finished.includes(a) || !this.finished.includes(b)) return 'Finish both constellations first'
     if (s.filaments.some((f) => f.includes(a) && f.includes(b))) return 'These two are already tied'
     if (s.filaments.length >= Math.floor(this.stat('filaments'))) return 'No filaments left'
-    for (const id of [a, b]) if (s.filaments.filter((f) => f.includes(id)).length >= 2) return `${SKY[id].name} already holds two filaments`
-    for (const [p, q] of s.filaments) {
-      if ([p, q].some((x) => x === a || x === b)) continue
-      if (cross(SKY[a], SKY[b], SKY[p], SKY[q])) return 'That would cross another filament'
-    }
+    for (const id of [a, b]) if (s.filaments.filter((f) => f.includes(id)).length >= 2) return `${CON[id].name} already holds two filaments`
+    if (s.filaments.some(([p, q]) => ![p, q].some((x) => x === a || x === b) && crosses(a, b, p, q))) return 'That would cross another filament'
     return null
   }
   tie(a: string, b: string): boolean {
@@ -947,10 +884,4 @@ export class Game {
     this.s.count[key] = n
     this.reached(key, was)
   }
-}
-
-type P = { x: number; y: number }
-function cross(a: P, b: P, c: P, d: P) {
-  const o = (p: P, q: P, r: P) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x))
-  return o(a, b, c) !== o(a, b, d) && o(c, d, a) !== o(c, d, b)
 }

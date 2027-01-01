@@ -2,7 +2,8 @@ import { DARK_STARS } from '../data/constellations'
 import { FEAT } from '../data/feats'
 import { FIRST, FIRSTS } from '../data/firsts'
 import { ASIDES, FALLING, STORY } from '../data/story'
-import { BRIEF, CON, SKY, type Away } from '../core/game'
+import { BRIEF, type Away } from '../core/game'
+import { CON } from '../core/stars'
 import { everything } from '../core/free'
 import { report } from '../core/report'
 import type { Save } from '../core/save'
@@ -58,7 +59,7 @@ function subscribe() {
       if (app.sky) skyMap().finish(e.id)
       app.sound.chime(2, 9, 0.5)
       const own = g.powers().some((x) => x.id === e.id)
-      toast(SKY[e.id].name, own ? 'Choose its star power' : 'Complete')
+      toast(CON[e.id].name, own ? 'Choose its star power' : 'Complete')
       say(CON[e.id].title)
     }
     if (e.type === 'first') {
@@ -74,7 +75,7 @@ function subscribe() {
     if (e.type === 'swallow') {
       app.sound.thud(0.8)
       app.sound.note(-6, { vol: 0.5, dur: 5 })
-      if (!g.free) say(`${SKY[e.id].name}.`)
+      if (!g.free) say(`${CON[e.id].name}.`)
     }
     if (e.type === 'reborn') void reborn(e.echoes)
     redraw()

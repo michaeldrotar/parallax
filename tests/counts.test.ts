@@ -1,6 +1,7 @@
 import { beforeEach, expect, it } from 'vitest'
-import { CON, Game } from '../src/core/game'
+import { Game } from '../src/core/game'
 import { fresh } from '../src/core/save'
+import { CONS } from '../src/core/stars'
 import { follow, seen } from '../src/ui/counts'
 
 const page = globalThis as { counts?: [string, Record<string, unknown>][]; counting?: () => Record<string, unknown> }
@@ -12,7 +13,7 @@ it('says how far a player gets and which powers they use', () => {
   follow(g, false)
   expect(events('game_started')).toEqual([{ returning: false, phase: 1, life: 1 }])
   g.enter(2)
-  const con = Object.values(CON).find((c) => c.phase === 2 && !c.dream)!
+  const con = CONS.find((c) => c.phase === 2 && !c.dream)!
   g.s.energy = 1e300
   while (!g.finished.includes(con.id)) for (const id of g.affordable()) if (id.startsWith(`${con.id}.`)) g.buy(id)
   g.choose(con.id, 1)
