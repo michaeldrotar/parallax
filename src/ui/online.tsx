@@ -31,6 +31,10 @@ let missed = 0
 /** The script could not be loaded so far. */
 let cut = false
 let trying = false
+/** Why progress isn't in the account, until it is. Trying again doesn't change that. */
+let trouble: Status = null
+/** Since when an answer is due, from the account or from the player, or 0. */
+let due = 0
 export const online: State = { signedIn: false, status: null }
 
 /** The player's own game is on screen, and nothing is in the way of another one taking its place. */
@@ -39,6 +43,8 @@ export const idle = () => !app.game.free && !app.hush && !app.ask && !app.sealed
 /** Seconds without a touch after which this window follows what the player does on another device. */
 const LEFT = 60
 const EVERY = 5 * 60_000
+/** An answer that takes this long may never come. */
+const SLOW = 15_000
 /** How long to wait before trying again what has failed that many times in a row. */
 const waitAfter = (failed: number) => Math.min(EVERY, 5000 * 2 ** failed)
 
@@ -61,9 +67,12 @@ export async function startOnline(load: () => Promise<Shared> = () => fromStudio
     if (trying) return
     trying = true
     clearTimeout(timer)
+    due = Date.now()
     const shared = await load().catch(() => null)
     trying = false
+    due = 0
     cut = !shared
+    if (cut) trouble = 'offline'
     if (shared) {
       removeEventListener('online', back)
       document.removeEventListener('visibilitychange', back)
@@ -84,6 +93,10 @@ function open(shared: Shared) {
     account = shared.openAccount({ id: 'parallax-ascension', version: VERSION, read: kept, write, idle, describe, progress: deeds, score: reach, started: (text: string) => revive(text).created, choose, adopt }, (now) => {
       Object.assign(online, now)
       if (now.status !== 'saving') app.held = 0
+      if (now.status !== 'saving' && now.status !== 'waiting') due = 0
+      else due ||= Date.now()
+      if (!now.signedIn || now.status === 'saved') trouble = null
+      else if (now.status && now.status !== 'saving') trouble = now.status
       if (now.status === 'offline') missed++
       if (now.status === 'saved') {
         missed = 0
@@ -94,6 +107,8 @@ function open(shared: Shared) {
     })
     checked = Date.now()
     setInterval(watchOnline, 3000)
+    // To find out whether that is so, and say it.
+    addEventListener('offline', () => void (online.signedIn && check()))
     // Big moments are worth more than waiting for the next time it saves.
     app.game.on((e) => {
       if (!online.signedIn || !['constellation', 'phase', 'reborn'].includes(e.type)) return
@@ -195,12 +210,22 @@ function thank() {
   } catch { /* It says so in Settings too. */ }
 }
 
-/** Trouble that the player should know of without opening the settings. */
-export const notice = () =>
-  !online.signedIn ? ''
-  : online.status === 'outdated' ? 'Reload the page to go on saving to your account.'
-  : online.status === 'waiting' && later ? 'Your account has another game. Choose one in Settings.'
-  : ''
+/** Someone is signed in, whether or not their account can be reached. Without the script, the cookie that it goes by tells. */
+export const hasAccount = () => (account ? online.signedIn : /(^|; )__client_uat\w*=[1-9]/.test(document.cookie))
+
+/** What the player should know of without opening the settings. `calm`: there is nothing for them to do. */
+export function notice(): { text: string; calm?: boolean } | null {
+  if (!hasAccount()) return null
+  if (trouble === 'outdated') return { text: 'Reload the page to go on saving to your account.' }
+  if (trouble === 'waiting' && later) return { text: 'Your account has another game, so this one is only saved on this device. Choose one in Settings.' }
+  const slow = due > 0 && Date.now() - due > SLOW
+  // The opening stays quiet: nothing in it goes to the account yet. And nothing is safe here while the browser won't save.
+  if (!(trouble || slow) || !begun(app.game.own) || app.warn || app.ask) return null
+  if (trouble === 'large') return { text: 'Your game is too large for your account. It’s safe on this device.', calm: true }
+  if (trouble === 'unreadable') return { text: 'The game in your account can’t be opened. Yours is safe on this device.', calm: true }
+  if (trouble === 'waiting') return slow ? { text: `Your account has another version of your game. You can choose ${app.game.free ? 'once you’re back in your game' : 'when you take a break'}. This one is safe on this device.`, calm: true } : null
+  return { text: 'Your game isn’t reaching your account. It’s safe on this device and goes there by itself.', calm: true }
+}
 
 const SAYS: Record<Exclude<Status, null>, () => string> = {
   saving: () => 'Saving to your account…',
@@ -211,9 +236,6 @@ const SAYS: Record<Exclude<Status, null>, () => string> = {
   large: () => 'Your game is too large for your account, so it’s only being saved in this browser.',
   unreadable: () => 'The game in your account couldn’t be opened, so it was left as it is.',
 }
-
-/** Someone is signed in, whether or not their account can be reached. Without the script, the cookie that it goes by tells. */
-export const hasAccount = () => (account ? online.signedIn : /(^|; )__client_uat\w*=[1-9]/.test(document.cookie))
 
 /** Where the game is kept, and the way to an account. */
 export function Online() {

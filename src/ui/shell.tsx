@@ -94,6 +94,7 @@ export function Shell() {
     <div class={`shell ${app.keyed || app.pad !== null ? 'keyed' : ''} ${app.pad !== null ? 'padded' : ''} ${app.sky ? 'in-sky' : performance.now() < app.quiet ? 'quiet' : ''}`} style={{ '--tint': rgbCss(info.tint) }}>
       {g.free && <div class="hud"><h2>{info.name}</h2><div class="sub">Free play</div>
         {left.map((f) => <div class="sub feat-now" key={f.id}><I.Star /> {f.text}{f.goal > 1 && ` · ${num(f.have(g))}`}</div>)}
+        <div class="buffs"><Notice /></div>
       </div>}
       {awake && !g.free && (
         <div class="hud" data-tour="energy">
@@ -111,7 +112,7 @@ export function Shell() {
           )}
           <div class="buffs">
             {app.warn && <span class="bad">{app.warn}</span>}
-            {notice() && <span class="bad">{notice()}</span>}
+            <Notice />
             {s.crossed && <span>Far side · {amount(s.shadow)} shadow</span>}
           </div>
         </div>
@@ -154,6 +155,12 @@ export function Shell() {
       {app.dev && <DevBar />}
     </div>
   )
+}
+
+/** How it stands with the player's account, if there is something to say. */
+function Notice() {
+  const now = notice()
+  return <span class={`notice ${now?.calm ? '' : 'bad'}`} role="status">{now?.text}</span>
 }
 
 /** A corner button: what it opens, in a word, and its key. */
