@@ -1,3 +1,4 @@
+import { MOODS } from '../audio/moods'
 import { DARK_STARS } from '../data/constellations'
 import { FEAT } from '../data/feats'
 import { FIRST, FIRSTS } from '../data/firsts'
@@ -109,7 +110,7 @@ async function reborn(echoes: number) {
   Object.assign(app, BARE, { line: null, hush: true })
   queue.length = 0
   app.host.leave()
-  app.sound.play(1)
+  app.sound.play(MOODS[1])
   app.sound.thud(1)
   redraw()
   await wait(3500)

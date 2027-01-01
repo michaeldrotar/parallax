@@ -1,3 +1,4 @@
+import { MOODS } from '../audio/moods'
 import type { Sound } from '../audio/sound'
 import type { Game } from '../core/game'
 import { num } from '../core/format'
@@ -96,7 +97,7 @@ export class Host {
       this.place = p
       this.scene = FACTORIES[p](this.ctx)
       this.scene.enter?.()
-      this.sound.play(p)
+      this.sound.play(MOODS[p])
       this.floats = []
       this.next = null
       this.fade = now ? 1 : 0
@@ -114,7 +115,7 @@ export class Host {
   /** Move to a phase whose scene carries straight on from this one. */
   glide(p: PhaseId) {
     this.place = p
-    this.sound.play(p)
+    this.sound.play(MOODS[p])
   }
 
   frame(dt: number) {

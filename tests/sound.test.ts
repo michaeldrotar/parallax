@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { MOODS } from '../src/audio/moods'
 import { Sound } from '../src/audio/sound'
 import { soundBehind } from '../src/core/device'
 
@@ -11,8 +12,9 @@ class Audio {
   /** How many parts it has been built from. */
   parts = 0
   constructor() {
-    const node: any = () => new Proxy({ connect: (to: unknown) => to, start: (t: number) => this.starts.push(t) }, { get: (o: any, k: string) => (o[k] ??= /^(gain|pan|frequency|detune)$/.test(k) ? node() : () => {}), set: () => true })
-    return new Proxy(this, { get: (o: any, k: string) => (k in o ? o[k] : k === 'createBuffer' ? () => ({ getChannelData: () => [] }) : k.startsWith('create') ? () => (this.parts++, node()) : undefined) })
+    const node: any = () => new Proxy({ context: audio, connect: (to: unknown) => to, start: (t: number) => this.starts.push(t) }, { get: (o: any, k: string) => (o[k] ??= /^(gain|pan|frequency|detune)$/.test(k) ? node() : () => {}), set: () => true })
+    const audio: any = new Proxy(this, { get: (o: any, k: string) => (k in o ? o[k] : k === 'createBuffer' ? () => ({ getChannelData: () => [] }) : k.startsWith('create') ? () => (this.parts++, node()) : undefined) })
+    return audio
   }
   async suspend() { this.state = 'suspended' }
   async resume() { this.state = 'running' }
@@ -86,7 +88,7 @@ it('rests out of sight when there is no music', () => {
 it('plays a minute of music with no more parts than it needs', () => {
   let seed = 7
   vi.spyOn(Math, 'random').mockImplementation(() => (seed = (seed * 48271) % 2147483647) / 2147483647)
-  game().play(8)
+  game().play(MOODS[8])
   for (; audio.currentTime < 60; audio.currentTime += 0.1) vi.advanceTimersByTime(100)
   expect(audio.starts.length).toBeGreaterThan(100)
   // A fifth more than it needs.
