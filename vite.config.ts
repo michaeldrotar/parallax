@@ -1,3 +1,4 @@
+import { studio } from 'stay-put-games/local'
 import { offline } from 'stubworks/offline'
 import { defineConfig, type Plugin } from 'vite'
 import { pictureOf, PLACES } from './src/data/places'
@@ -14,7 +15,7 @@ function rewrite(req: { url?: string }, _res: unknown, next: () => void) {
 }
 
 export default defineConfig({
-  plugins: [cleanUrls, offline({ pages: { '/play': 'play/index.html' }, also: Object.values(PLACES).map(pictureOf) })],
+  plugins: [studio(), cleanUrls, offline({ pages: { '/play': 'play/index.html' }, also: Object.values(PLACES).map(pictureOf) })],
   oxc: { jsx: { runtime: 'automatic', importSource: 'preact' } },
   build: {
     target: 'es2022',
