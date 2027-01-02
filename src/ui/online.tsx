@@ -17,8 +17,9 @@ const SCRIPT = import.meta.env.VITE_ACCOUNT ?? 'https://www.stayputgames.com/acc
 
 type Status = 'saving' | 'saved' | 'offline' | 'waiting' | 'outdated' | 'unreadable' | 'large' | null
 type State = { signedIn: boolean; status: Status }
-type Account = { usedBefore(): boolean; signIn(): Promise<void>; check(): Promise<void> }
-type Clash = { here: string; online: string; savedAt: number }
+/** `left`: why nobody is signed in. 'out' hid the game of whoever was, and 'ended' left it here. */
+type Account = { usedBefore(): boolean; left?(): 'out' | 'ended' | null; signIn(): Promise<void>; check(): Promise<void> }
+type Clash = { here: string; online: string; savedAt: number; /** The one here was played while signed out, and the other one is on screen. */ guest?: boolean }
 export type Shared = { available: boolean; ACCOUNT_PAGE: string; openAccount(game: object, onChange: (s: State) => void): Account }
 
 let account: Account | null = null
@@ -40,6 +41,13 @@ export const online: State = { signedIn: false, status: null }
 /** The player's own game is on screen, and nothing is in the way of another one taking its place. */
 export const idle = () => !app.game.free && !app.hush && !app.ask && !app.sealed && app.game.playRate < 1 && mine()
 
+/** The same for the account's script, which then reads what the browser has. So that is made up to date first. */
+const ready = () => {
+  if (!idle()) return false
+  app.save()
+  return true
+}
+
 /** Seconds without a touch after which this window follows what the player does on another device. */
 const LEFT = 60
 const EVERY = 5 * 60_000
@@ -54,7 +62,7 @@ function check() {
 }
 /** Call every few seconds. */
 function watchOnline() {
-  if (!online.signedIn || document.hidden) return
+  if (document.hidden || !(online.signedIn || online.status === 'waiting')) return
   const since = Date.now() - checked
   if (online.status === 'waiting' ? !later && idle() : online.status === 'offline' ? since > waitAfter(missed) : app.host.idle > LEFT && since > EVERY) check()
 }
@@ -90,7 +98,7 @@ function open(shared: Shared) {
   try {
     if (!shared.available) return
     page = shared.ACCOUNT_PAGE
-    account = shared.openAccount({ id: 'parallax-ascension', version: VERSION, read: kept, write, idle, describe, progress: deeds, score: reach, started: (text: string) => revive(text).created, choose, adopt }, (now) => {
+    account = shared.openAccount({ id: 'parallax-ascension', version: VERSION, read: kept, write, idle: ready, describe, progress: deeds, score: reach, started: (text: string) => revive(text).created, choose, adopt: async () => false /* Only an older copy of the script asks this. */ }, (now) => {
       Object.assign(online, now)
       if (now.status !== 'saving') app.held = 0
       if (now.status !== 'saving' && now.status !== 'waiting') due = 0
@@ -134,7 +142,8 @@ export function write(_: string, text: string | null): boolean {
   if (text === null) clear()
   if (!store(next)) return false
   carryOn(next)
-  if (text === null) toast('A new game', 'There is none in your account yet.')
+  if (text === null && !online.signedIn) toast('You’re signed out', 'Your game is safe here. Sign in to carry on.')
+  else if (text === null) toast('A new game', 'There is none in your account yet.')
   else toast('Your game is here', describe(text))
   return true
 }
@@ -165,12 +174,12 @@ export function ask<T>(View: ComponentType<{ answer: (a?: T) => void }>): Promis
   })
 }
 
-async function choose({ here, online, savedAt }: Clash) {
+async function choose({ here, online, savedAt, guest }: Clash) {
   if (later) return
   const pick = await ask<'here' | 'online'>(({ answer }) => (
     <Modal title="Which game do you want to use?" close={() => answer()}>
       <p class="note">You have one here and another in your account. The one you don’t pick is kept on your account page, where you can restore it.</p>
-      <Version title="On this device" text={here} pick={() => answer('here')} />
+      <Version title="On this device" text={here} guest={guest} pick={() => answer('here')} />
       <Version title="In your account" text={online} when={savedAt} pick={() => answer('online')} />
       <Button kind="quiet" onClick={() => answer()}>Decide later</Button>
     </Modal>
@@ -179,26 +188,17 @@ async function choose({ here, online, savedAt }: Clash) {
   return pick
 }
 
-export function Version({ title, text, when, pick }: { title: string; text: string; when?: number; pick: () => void }) {
+export function Version({ title, text, when, guest, pick }: { title: string; text: string; when?: number; guest?: boolean; pick: () => void }) {
   const s = revive(text)
   return (
     <button type="button" class="btn version" onClick={pick}>
       <b>{title}</b>
       <span>{life(s)}</span>
       <small>{stars(s)}, {s.firsts.length} achievements, {amount(s.energy)} energy{s.saved >= 60 && `, ${time(s.saved)} of saved time`}</small>
-      <small>{when ? `Saved ${new Date(when).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}` : 'Playing now'}</small>
+      <small>{when ? `Saved ${new Date(when).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}` : guest ? 'Played while signed out' : 'Playing now'}</small>
     </button>
   )
 }
-
-const adopt = async (texts: string[]) =>
-  !!(await ask<boolean>(({ answer }) => (
-    <Modal title="Copy this game to your account?">
-      <p class="note">Someone played it here with another account: {texts.map(describe).join('; ')}. If you leave it, it comes back when they sign in here again.</p>
-      <Button onClick={() => answer(false)}>Leave it and start a new game</Button>
-      <Button onClick={() => answer(true)}>Copy it</Button>
-    </Modal>
-  )))
 
 const ASKED = 'parallax.signing-in'
 /** Someone who has just signed in sees that it worked. */
@@ -213,9 +213,11 @@ function thank() {
 /** Someone is signed in, whether or not their account can be reached. Without the script, the cookie that it goes by tells. */
 export const hasAccount = () => (account ? online.signedIn : /(^|; )__client_uat\w*=[1-9]/.test(document.cookie))
 
+const left = () => (account?.left ? account.left() : account?.usedBefore() ? 'ended' : null)
+
 /** What the player should know of without opening the settings. `calm`: there is nothing for them to do. */
 export function notice(): { text: string; calm?: boolean } | null {
-  if (!hasAccount()) return null
+  if (!hasAccount()) return left() === 'ended' && begun(app.game.own) && !app.warn && !app.ask ? { text: 'You’re not signed in. Sign in under Settings to save your game online too.', calm: true } : null
   if (trouble === 'outdated') return { text: 'Reload the page to go on saving to your account.' }
   if (trouble === 'waiting' && later) return { text: 'Your account has another game, so this one is only saved on this device. Choose one in Settings.' }
   const slow = due > 0 && Date.now() - due > SLOW
@@ -227,6 +229,10 @@ export function notice(): { text: string; calm?: boolean } | null {
   return { text: 'Your game isn’t reaching your account. It’s safe on this device and goes there by itself.', calm: true }
 }
 
+const WHERE = {
+  out: 'You’re signed out. Your game is safe here. Sign in to carry on.',
+  ended: 'You’re not signed in, so your game is only being saved in this browser. Sign in to save it online too.',
+}
 const SAYS: Record<Exclude<Status, null>, () => string> = {
   saving: () => 'Saving to your account…',
   saved: () => (begun(app.game.own) ? 'Your game is saved in your account.' : 'You’re signed in. Your account keeps your game once you leave The Dark.'),
@@ -259,9 +265,10 @@ export function Online() {
     // Signing in leaves the game, so it must not start without a connection.
     void reached(page).then((ok) => (ok ? account!.signIn() : Promise.reject())).catch(() => setFailed(true))
   }
+  const why = left()
   return (
     <div class="online">
-      <p class="note" role="status">{failed ? 'Sign-in can’t be reached. Your game is still saved in this browser. Try again once you’re back online.' : account.usedBefore() ? 'You’re signed out, so your game is only being saved in this browser.' : 'Your game is saved in this browser. Sign in to keep it in an account and play on any device.'}</p>
+      <p class="note" role="status">{failed ? 'Sign-in can’t be reached. Your game is still saved in this browser. Try again once you’re back online.' : why ? WHERE[why] : 'Your game is saved in this browser. Sign in to keep it in an account and play on any device.'}</p>
       <Button onClick={signIn}>Sign in</Button>
     </div>
   )

@@ -116,13 +116,13 @@ The game adds these events through [`src/core/report.ts`](src/core/report.ts). E
 
 One save in the browser's local storage. Settings has a code to back it up or move it to another device. Free play is kept beside it.
 
-Players who sign in, in Settings or on the homepage, also keep the save in their [Stay Put Games account](https://github.com/michaeldrotar/stay-put-games#keep-saves-in-an-account), through [`src/ui/online.tsx`](src/ui/online.tsx). Free play and the settings stay on the device.
+Players who sign in, in Settings or on the homepage, also keep the save in their [Stay Put Games account](https://github.com/michaeldrotar/stay-put-games#keep-saves-in-an-account), through [`src/ui/online.tsx`](src/ui/online.tsx). Free play and the settings stay on the device. The game is put away when its player signs out and comes back when they sign in again. Settings says so.
 
 - **Time is not progress.** A save earns the same whichever device it waits on, so `deeds` in [`src/core/save.ts`](src/core/save.ts) leaves out everything that time alone changes. A device that only waited goes on with the newer save without a question. Something new that players can change has to show up in `deeds`. Whatever they work in a panel counts through `moves`.
 - **A first life that is still in The Dark is not a game yet**, so it never takes the place of one.
 - **A save that replaces another**, such as from a code, an old address or after damage, calls `apart`, so that the player is asked before it replaces the one in the account.
 
-A game that starts without a connection keeps trying to reach the account, and goes on from there once it can. Until then, a line under the energy tells players who have an account that their game is safe on this device. Whatever else needs a connection goes through [`src/ui/out.ts`](src/ui/out.ts), so that the game says so instead of leaving for a page that isn't there.
+A game that starts without a connection keeps trying to reach the account, and goes on from there once it can. Until then, a line under the energy tells players who have an account that their game is safe on this device. If their sign-in ran out, it tells them to sign in again to save online. Whatever else needs a connection goes through [`src/ui/out.ts`](src/ui/out.ts), so that the game says so instead of leaving for a page that isn't there.
 
 To try it locally, run the studio site and its save store as that link describes, then start the game with `VITE_ACCOUNT` set to the address of the local `account.js`.
 
