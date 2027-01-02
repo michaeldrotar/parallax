@@ -25,6 +25,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "stay-put-games": "https://github.com/michaeldrotar/stay-put-games/archive/b5b139a8c5ff61646bf08f2526312eec7ae99fa6.tar.gz",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
