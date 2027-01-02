@@ -12,22 +12,25 @@ import { whole } from '../src/ui/out'
 vi.mock('../src/ui/skyview', () => ({ resetSky() {}, skyMap() {}, skyKey() {} }))
 
 /** The game as the studio's shared script sees it, and what that script tells the game. */
-interface Shown { idle(): boolean; describe(text: string): string; write(slot: string, text: string | null): boolean; choose(c: object): Promise<string | undefined>; adopt(texts: string[]): Promise<boolean> }
+interface Shown { idle(): boolean; describe(text: string): string; write(slot: string, text: string | null): boolean; choose(c: object): Promise<string | undefined> }
 let shown: Shown
 let tell: Parameters<Shared['openAccount']>[1]
 const box = new Map<string, string>()
 /** What the browser held when the account was last asked to take it. */
 let asked = ''
+/** What the script says about why nobody is signed in. */
+let left: 'out' | 'ended' | null = null
 const check = vi.fn(async () => void (asked = kept()!))
 const HOUR = 3600e3
 const text = (s: Save) => JSON.stringify(s)
-const shared: Shared = { available: true, ACCOUNT_PAGE: '', openAccount: (game, f) => { shown = game as Shown; tell = f; return { usedBefore: () => false, signIn: async () => {}, check } } }
+const shared: Shared = { available: true, ACCOUNT_PAGE: '', openAccount: (game, f) => { shown = game as Shown; tell = f; return { usedBefore: () => false, left: () => left, signIn: async () => {}, check } } }
 
 beforeEach(() => begin(new Game(fresh())))
 afterEach(() => void vi.useRealTimers())
 async function begin(game: Game) {
   box.clear()
   check.mockClear()
+  left = null
   vi.stubGlobal('localStorage', { getItem: (k: string) => box.get(k) ?? null, setItem: (k: string, v: string) => void box.set(k, v), removeItem: (k: string) => void box.delete(k) })
   vi.stubGlobal('setInterval', () => 0)
   const page = new EventTarget()
@@ -96,6 +99,29 @@ it('starts a new game when the account has none, and leaves a damaged save alone
   expect(app.game.s.phase).toBe(5)
   expect(shown.write('1', null)).toBe(true)
   expect([app.game.s.phase, kept()]).toEqual([1, null])
+})
+
+it('puts away all of the game when its player signs out, and says that it is safe', () => {
+  app.game = jump(5, 0.2)
+  store(app.game.own)
+  app.game.s.energy = 1e300
+  app.game.buy(app.game.affordable()[0])
+  const now = deeds(text(app.game.own))
+  expect(shown.idle()).toBe(true)
+  expect(deeds(kept()!)).toBe(now)
+  tell({ signedIn: false, status: null })
+  shown.write('1', null)
+  expect(app.toast).toMatchObject({ title: 'You’re signed out', text: 'Your game is safe here. Sign in to carry on.' })
+})
+
+it('tells a player whose sign-in ran out that their game is only saved here', async () => {
+  await begin(new Game(at(5)))
+  tell({ signedIn: false, status: null })
+  expect(notice()).toBeNull()
+  left = 'ended'
+  expect(notice()).toEqual({ text: 'You’re not signed in. Sign in under Settings to save your game online too.', calm: true })
+  app.game = new Game(fresh())
+  expect(notice()).toBeNull()
 })
 
 it('is not interrupted in free play or by a second question', async () => {
